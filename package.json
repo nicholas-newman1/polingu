@@ -78,7 +78,7 @@
     "tsx": "^4.19.0",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.46.4",
-    "vite": "^7.2.4",
+    "vite": "^8.3.8",
     "vite-phone": "npm:vite@~8.1.7",
     "vite-phone-react": "npm:@vitejs/plugin-react-swc@~4.3.3",
     "vite-plugin-checker": "^0.12.0",
