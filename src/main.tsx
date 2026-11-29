@@ -38,6 +38,8 @@ import { ListeningHubPage } from './pages/ListeningHubPage';
 import { ListeningPlayerPage } from './pages/ListeningPlayerPage';
 import { setUpDevMute } from './lib/devMute';
 import { ReaderPage, SentenceGeneratorPage, AdminContentPage } from './pages/lazyPages';
+import { PrivacyPolicyPage } from './pages/legal/PrivacyPolicyPage';
+import { TermsPage } from './pages/legal/TermsPage';
 
 if (import.meta.env.DEV) setUpDevMute();
 
@@ -58,6 +60,8 @@ createRoot(document.getElementById('root')!).render(
                             <BrowserRouter>
                               <Routes>
                                 <Route path="/login" element={<SignIn />} />
+                                <Route path="/privacy" element={<PrivacyPolicyPage />} />
+                                <Route path="/terms" element={<TermsPage />} />
                                 <Route element={<Layout />}>
                                   <Route path="/dashboard" element={<DashboardPage />} />
                                   <Route path="/declension" element={<DeclensionPage />} />

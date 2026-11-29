@@ -13,6 +13,8 @@ export { deleteBook } from './callables/deleteBook.js';
 export { getStorageUsage } from './callables/getStorageUsage.js';
 export { deleteUserAudio } from './callables/deleteUserAudio.js';
 export { createUserAudio } from './callables/createUserAudio.js';
+export { deleteAccount } from './callables/deleteAccount.js';
+export { exportAccountData } from './callables/exportAccountData.js';
 
 export { processSystemAudio } from './tasks/processSystemAudio.js';
 export { generateVerbAudio } from './tasks/generateVerbAudio.js';

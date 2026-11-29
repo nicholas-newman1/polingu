@@ -1,7 +1,8 @@
 /**
  * In-memory stand-in for the firebase-admin Firestore API, covering the calls
  * functions/src makes: collection/doc refs, get/set/update/delete, `where('==')`
- * and `limit` queries, transactions and batches, and the FieldValue sentinels.
+ * and `limit` queries, transactions and batches, listCollections, recursiveDelete
+ * and the FieldValue sentinels.
  *
  * Writes follow Firestore's semantics where the code relies on them: `update`
  * fails on a missing document, `create` fails on an existing one, dotted keys in
@@ -121,6 +122,13 @@ export class FakeFirestore {
       },
     };
     return batch;
+  }
+
+  /** Deletes the document and everything nested under it, as Firestore's recursiveDelete does. */
+  async recursiveDelete(ref: FakeDocRef) {
+    for (const path of [...this.docs.keys()]) {
+      if (path === ref.path || path.startsWith(`${ref.path}/`)) this.commitDelete(path);
+    }
   }
 
   async runTransaction<T>(fn: (tx: FakeTransaction) => Promise<T>): Promise<T> {
@@ -252,6 +260,17 @@ export class FakeDocRef {
 
   collection(name: string) {
     return new FakeCollectionRef(this.store, `${this.path}/${name}`);
+  }
+
+  /** The subcollections holding documents, found whether or not this document exists. */
+  async listCollections() {
+    const depth = this.path.split('/').length;
+    const names = new Set(
+      [...this.store.docs.keys()]
+        .filter((p) => p.startsWith(`${this.path}/`))
+        .map((p) => p.split('/')[depth])
+    );
+    return [...names].map((name) => this.collection(name));
   }
 
   async get() {

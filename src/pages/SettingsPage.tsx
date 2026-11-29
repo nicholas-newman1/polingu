@@ -9,6 +9,8 @@ import {
   Button,
   LinearProgress,
   Chip,
+  Link,
+  TextField,
 } from '@mui/material';
 import VolumeUp from '@mui/icons-material/VolumeUp';
 import CloudDownload from '@mui/icons-material/CloudDownload';
@@ -16,8 +18,16 @@ import DeleteOutline from '@mui/icons-material/DeleteOutline';
 import CloudOff from '@mui/icons-material/CloudOff';
 import VisibilityOff from '@mui/icons-material/VisibilityOff';
 import DashboardCustomize from '@mui/icons-material/DashboardCustomize';
+import FileDownload from '@mui/icons-material/FileDownload';
+import DeleteForever from '@mui/icons-material/DeleteForever';
+import { Link as RouterLink } from 'react-router-dom';
 import { styled } from '../lib/styled';
 import { useAppSettings } from '../contexts/AppSettingsContext';
+import { useAuthContext } from '../contexts/AuthContext';
+import { useSnackbar } from '../contexts/SnackbarContext';
+import { accountErrorMessage, deleteAccountFor, downloadAccountDataFor } from '../lib/account';
+import { CONTACT_EMAIL } from './legal/LegalLayout';
+import { DeleteAccountDialog } from '../components/DeleteAccountDialog';
 import { useConjugation, useDeclension, useSentences, useVocabulary } from '../hooks/useReviewData';
 import {
   preloadAudioFiles,
@@ -106,6 +116,110 @@ function getVerbAudioUrls(verbs: Verb[]): Array<{ audioUrl?: string }> {
 }
 
 const loadCacheStats = () => Promise.all([getAudioCacheCount(), getAudioCacheSize()]);
+
+/** Learners ask by email to download or delete their data; an admin runs the request. */
+function AccountSection() {
+  const { user, isAdmin } = useAuthContext();
+  if (!user) return null;
+
+  return (
+    <SettingCard>
+      <CardContent>
+        <Typography variant="subtitle1" fontWeight={600} sx={{ mb: 1 }}>
+          Account
+        </Typography>
+        {user.email && (
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+            Signed in as {user.email}
+          </Typography>
+        )}
+        <Typography variant="body2" color="text.secondary">
+          To get a copy of your data or delete your account, email{' '}
+          <Link href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</Link> from this account&apos;s
+          email address.
+        </Typography>
+        {isAdmin && <AccountRequests />}
+      </CardContent>
+    </SettingCard>
+  );
+}
+
+/** Admin tools for a learner's data request, by their email address or uid. */
+function AccountRequests() {
+  const { showSnackbar } = useSnackbar();
+  const [account, setAccount] = useState('');
+  const [isExporting, setIsExporting] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const target = account.trim();
+
+  const handleExport = async () => {
+    setIsExporting(true);
+    try {
+      await downloadAccountDataFor(target);
+    } catch (error) {
+      console.error('Data export failed:', error);
+      showSnackbar(accountErrorMessage(error, "The data couldn't be downloaded."), 'error');
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const handleDelete = async (): Promise<string | null> => {
+    try {
+      await deleteAccountFor(target);
+    } catch (error) {
+      console.error('Account deletion failed:', error);
+      return accountErrorMessage(error, "The account couldn't be deleted. Please try again.");
+    }
+    showSnackbar(`Deleted ${target}.`, 'success');
+    setAccount('');
+    return null;
+  };
+
+  return (
+    <Box sx={{ mt: 3 }}>
+      <Typography variant="body1" sx={{ mb: 1 }}>
+        Data requests (admin)
+      </Typography>
+      <TextField
+        label="Learner's email or user ID"
+        value={account}
+        onChange={(event) => setAccount(event.target.value)}
+        size="small"
+        fullWidth
+        autoComplete="off"
+        slotProps={{ htmlInput: { 'data-qa': 'account-request-input' } }}
+      />
+      <Box sx={{ display: 'flex', gap: 2, mt: 2 }}>
+        <Button
+          variant="outlined"
+          startIcon={<FileDownload />}
+          onClick={handleExport}
+          disabled={!target || isExporting}
+          data-qa="download-account-data"
+        >
+          {isExporting ? 'Preparing…' : 'Download data'}
+        </Button>
+        <Button
+          variant="outlined"
+          color="error"
+          startIcon={<DeleteForever />}
+          onClick={() => setDeleteOpen(true)}
+          disabled={!target}
+          data-qa="open-delete-account"
+        >
+          Delete account
+        </Button>
+      </Box>
+      <DeleteAccountDialog
+        account={target}
+        open={deleteOpen}
+        onClose={() => setDeleteOpen(false)}
+        onDelete={handleDelete}
+      />
+    </Box>
+  );
+}
 
 export function SettingsPage() {
   const { settings, updateSettings } = useAppSettings();
@@ -353,6 +467,18 @@ export function SettingsPage() {
           )}
         </CardContent>
       </SettingCard>
+
+      <AccountSection />
+
+      <Typography variant="body2" color="text.secondary" align="center" sx={{ mt: 3 }}>
+        <Link component={RouterLink} to="/privacy" color="inherit">
+          Privacy policy
+        </Link>
+        {' · '}
+        <Link component={RouterLink} to="/terms" color="inherit">
+          Terms of use
+        </Link>
+      </Typography>
 
       <CustomizeDashboardDialog open={customizeOpen} onClose={() => setCustomizeOpen(false)} />
     </PageContainer>

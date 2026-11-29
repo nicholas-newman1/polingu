@@ -38,7 +38,7 @@ Vocabulary, sentences, and conjugation each support two practice directions, wit
 
 ### Audio
 
-- **Card audio** — Most cards include Polish text-to-speech, with optional auto-play and an "audio-only" mode that hides the Polish text
+- **Card audio** — Most built-in cards include Polish text-to-speech, with optional auto-play and an "audio-only" mode that hides the Polish text
 - **Audio Library** — Upload your own audio files or generate audio from pasted text; tracks are transcribed automatically into timestamped segments
 - **Audio Player** — Karaoke-style player that highlights the transcript at the segment and word level as it plays, with adjustable speed, track navigation, and font size
 - **Offline audio** — Download all card audio for offline study
@@ -81,7 +81,7 @@ Add your own learning material alongside the built-in content:
 
 - Create custom vocabulary, declension cards, and sentences
 - Manage them in dedicated pages (`My Vocabulary`, `My Declensions`, `My Sentences`) with search and filtering
-- Audio is generated automatically for custom items
+- Custom items have no audio, except for admins, whose items get audio generated automatically (a cost limit: learners can't trigger card text-to-speech)
 - Duplicate detection lets you re-prioritize an existing card instead of adding a copy
 
 ### Progress
@@ -93,6 +93,7 @@ Add your own learning material alongside the built-in content:
 - **Guest mode** — Use the app and study built-in content without signing in
 - **Google sign-in** — Sync review progress, custom content, and settings across devices via Firebase
 - Works offline with automatic background sync when you reconnect
+- **Your data** — Learners email to download or delete their data; an admin runs the request from Settings (by email or user ID). The privacy policy and terms are at `/privacy` and `/terms`
 
 ### Offline-First (PWA)
 

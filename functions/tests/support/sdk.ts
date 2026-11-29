@@ -22,7 +22,12 @@ export const storage = new FakeStorage();
 
 // --- firebase-admin/auth -------------------------------------------------------
 
-type AuthUser = { customClaims?: Record<string, unknown> };
+type AuthUser = { email?: string; customClaims?: Record<string, unknown> };
+
+const userNotFound = (who: string) =>
+  Object.assign(new Error(`There is no user record for ${who}.`), {
+    code: 'auth/user-not-found',
+  });
 
 class FakeAuth {
   /** Users registered with createUser(); they survive the per-test reset. */
@@ -33,12 +38,20 @@ class FakeAuth {
   async getUser(uid: string) {
     if (this.failure) throw this.failure;
     const user = this.users.get(uid);
-    if (!user) {
-      throw Object.assign(new Error(`There is no user record for ${uid}.`), {
-        code: 'auth/user-not-found',
-      });
-    }
-    return { uid, customClaims: user.customClaims };
+    if (!user) throw userNotFound(uid);
+    return { uid, email: user.email, customClaims: user.customClaims };
+  }
+
+  async getUserByEmail(email: string) {
+    if (this.failure) throw this.failure;
+    const match = [...this.users].find(([, user]) => user.email === email);
+    if (!match) throw userNotFound(email);
+    return this.getUser(match[0]);
+  }
+
+  async deleteUser(uid: string) {
+    if (this.failure) throw this.failure;
+    if (!this.users.delete(uid)) throw userNotFound(uid);
   }
 
   reset() {
@@ -239,7 +252,7 @@ export interface TestUser {
  * from the ID token; some code also looks the user up with the Admin SDK.
  */
 export function createUser(uid: string, { admin = false } = {}): TestUser {
-  const user = { customClaims: admin ? { admin: true } : {} };
+  const user = { email: `${uid}@example.com`, customClaims: admin ? { admin: true } : {} };
   auth.registered.set(uid, user);
   auth.users.set(uid, user);
   return { uid, admin };

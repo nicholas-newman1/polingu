@@ -1,6 +1,15 @@
 import { useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { Box, Button, Card, Divider, Typography, Avatar, styled } from '@mui/material';
+import {
+  Box,
+  Button,
+  Card,
+  Divider,
+  Typography,
+  Avatar,
+  Link as MuiLink,
+  styled,
+} from '@mui/material';
 import { useAuthContext } from '../contexts/AuthContext';
 import { useSnackbar } from '../contexts/SnackbarContext';
 import { alpha } from '../lib/theme';
@@ -180,6 +189,18 @@ export function SignIn() {
               Guest progress is stored locally
               <br />
               and won't sync across devices
+            </Typography>
+
+            <Typography variant="caption" color="text.disabled" sx={{ display: 'block', mt: 2 }}>
+              By continuing, you agree to the{' '}
+              <MuiLink component={Link} to="/terms" color="inherit">
+                Terms of use
+              </MuiLink>{' '}
+              and{' '}
+              <MuiLink component={Link} to="/privacy" color="inherit">
+                Privacy policy
+              </MuiLink>
+              .
             </Typography>
           </StyledCard>
         </Box>
