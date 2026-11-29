@@ -19,6 +19,21 @@ Not managed here (stays in Firebase CLI):
 - `firestore.rules`, `storage.rules`, hosting
 - Cloud Tasks queues and Eventarc triggers auto-created by Firebase Functions v2
 
+## Spend outside Google Cloud
+
+The budget and kill switch only see Google Cloud costs (Functions, Storage, Firestore,
+Text-to-Speech). OpenAI and DeepL bill separately, so their spend never trips the kill
+switch. Each has its own cap, set outside Terraform:
+
+- **OpenAI**: a **$50 hard limit** is set in the OpenAI dashboard (confirmed November 2026).
+  Once it is reached, OpenAI refuses requests until the limit resets, so every OpenAI
+  feature fails for everyone: Whisper transcription of uploaded audio and text-to-audio,
+  CEFR levelling of custom examples, and the admin sentence tools. Change the limit in the
+  OpenAI dashboard, not in `terraform.tfvars`.
+- **DeepL**: the app calls the Free API (`api-free.deepl.com`), which stops at its monthly
+  character quota instead of charging more. When the quota runs out, translation fails for
+  everyone until it resets.
+
 ## One-time bootstrap
 
 You need `gcloud` logged in as an Owner (or equivalent) and
