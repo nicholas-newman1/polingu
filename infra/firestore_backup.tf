@@ -58,7 +58,7 @@ resource "google_cloudfunctions2_function" "firestore_backup" {
   location = var.region
 
   build_config {
-    runtime     = "nodejs20"
+    runtime     = "nodejs24"
     entry_point = "scheduledFirestoreBackup"
 
     source {
@@ -105,6 +105,9 @@ resource "google_cloud_scheduler_job" "firestore_backup" {
 
     oidc_token {
       service_account_email = google_service_account.firestore_backup.email
+      # Cloud Scheduler defaults the audience to the target URL with a trailing slash; set it
+      # to that so plans don't keep trying to clear it.
+      audience = "${google_cloudfunctions2_function.firestore_backup.service_config[0].uri}/"
     }
   }
 
