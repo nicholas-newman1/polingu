@@ -5,14 +5,14 @@ import type { ChatCompletionCreateParamsNonStreaming } from 'openai/resources/ch
 };
 import { openaiApiKey } from './secrets.js';
 
-/**
- * `temperature` is only accepted with `reasoning_effort: 'none'`. The installed SDK's
- * types predate that value, hence the cast.
- */
-export const CHAT_MODEL_PARAMS = {
+/** `temperature` is only accepted with `reasoning_effort: 'none'`. */
+export const CHAT_MODEL_PARAMS: Pick<
+  ChatCompletionCreateParamsNonStreaming,
+  'model' | 'reasoning_effort'
+> = {
   model: 'gpt-6-luna',
   reasoning_effort: 'none',
-} as unknown as Pick<ChatCompletionCreateParamsNonStreaming, 'model' | 'reasoning_effort'>;
+};
 
 export async function createOpenAI(apiKey: string): Promise<OpenAI> {
   const { default: OpenAIClient } = await import('openai');
