@@ -153,7 +153,13 @@ Exit code `2` means drift detected (someone clicked in the console).
 
 ## Firestore backups
 
-The stack includes automated weekly Firestore exports:
+Point-in-time recovery is on (`firestore.tf`): any minute of the last 7 days can be read
+back or copied into a new database, e.g. `gcloud firestore databases clone
+--source-database=projects/polish-declension/databases/(default)
+--destination-database=restored --snapshot-time=2026-12-01T10:20:00Z` (a whole minute).
+It is billed on database size at the PITR storage rate.
+
+The stack also includes automated weekly Firestore exports:
 
 - **Schedule**: Every Sunday at 3 AM Toronto time
 - **Retention**: 28 days (4 weekly backups)

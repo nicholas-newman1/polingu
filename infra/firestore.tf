@@ -6,6 +6,9 @@ resource "google_firestore_database" "default" {
   concurrency_mode            = "PESSIMISTIC"
   app_engine_integration_mode = "DISABLED"
 
+  # Lets any minute of the last 7 days be read back or restored. Billed on database size.
+  point_in_time_recovery_enablement = "POINT_IN_TIME_RECOVERY_ENABLED"
+
   lifecycle {
     prevent_destroy = true
     ignore_changes = [
