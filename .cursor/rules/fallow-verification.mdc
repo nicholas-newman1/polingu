@@ -18,6 +18,20 @@ Run prettier/eslint only on files you edited. In zsh, use an array: `F=(a.ts b.t
 
 The "Large functions", "refactoring targets" and "churn hotspot" lists are advisory, not findings. Ignore them unless asked.
 
+## Console warnings and errors
+
+Also audit console output after a change. The tests and the running app print no warnings or errors today, so any new one is a regression to fix, not noise to ignore.
+
+- **Tests:** Vitest hides the console output of passing tests, so show it and look for `stdout |` or `stderr |` blocks:
+
+  ```bash
+  npx vitest run --project unit --project functions --silent=false 2>&1 | grep -E '^(stdout|stderr) \|'   # must print nothing
+  ```
+
+  A test that drives an error path on purpose spies on the console and asserts the call (`const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})`, then `expect(consoleError).toHaveBeenCalledWith(...)`) instead of letting it print.
+- **App:** open the screens the change touches with `?devSignIn&devMute` (see AGENTS.md) and read the browser console for warnings, errors and failed requests, plus the dev server's own terminal output.
+- **Build:** `npm run build` may print only the known "Some chunks are larger than 500 kB" warning.
+
 ## Fixing a regression
 
 - **Fix it in code first.** Remove unused exports/files, extract a shared helper for a clone, split a function that branches too much. Configure it away only when it's genuine noise, and always add a `reason`.
