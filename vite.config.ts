@@ -2,7 +2,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import checker from 'vite-plugin-checker';
 import { VitePWA } from 'vite-plugin-pwa';
-import { devSignInPlugin } from './scripts/lib/devSignInPlugin';
+import { devSignInPlugin } from './scripts/lib/devSignInPlugin.ts';
 
 export default defineConfig({
   define: {
@@ -16,6 +16,8 @@ export default defineConfig({
       typescript: {
         tsconfigPath: './tsconfig.app.json',
       },
+      // `npm run build` type-checks with `tsc -b` first; this overlay is for the dev server.
+      enableBuild: false,
     }),
     VitePWA({
       registerType: 'prompt',
