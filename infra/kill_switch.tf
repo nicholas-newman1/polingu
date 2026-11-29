@@ -52,7 +52,7 @@ resource "google_cloudfunctions2_function" "kill_switch" {
   location = var.region
 
   build_config {
-    runtime     = "nodejs20"
+    runtime     = "nodejs24"
     entry_point = "handleBudgetAlert"
 
     source {
