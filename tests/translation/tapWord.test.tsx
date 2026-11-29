@@ -196,6 +196,31 @@ describe('translation errors in the word tooltip', () => {
     expect(showSnackbar).toHaveBeenCalledWith('Translation failed. Please try again.', 'error');
   });
 
+  test('a guest is asked to sign in instead of told the translation failed', async () => {
+    server.failWith(functionsError('unauthenticated', 'You must be signed in.'));
+    const { showSnackbar } = renderSentence();
+
+    tap(word('Kot'));
+    await settle();
+
+    expect(tooltip()).toHaveTextContent('Sign in to translate');
+    expect(showSnackbar).toHaveBeenCalledWith('Sign in to translate words and phrases.', 'warning');
+  });
+
+  test('translation paused by the kill switch says it is unavailable for now', async () => {
+    server.failWith(functionsError('unavailable', 'This service is temporarily unavailable.'));
+    const { showSnackbar } = renderSentence();
+
+    tap(word('Kot'));
+    await settle();
+
+    expect(tooltip()).toHaveTextContent('Translation unavailable');
+    expect(showSnackbar).toHaveBeenCalledWith(
+      'Translation is temporarily unavailable. Please try again later.',
+      'warning'
+    );
+  });
+
   test('reaching the daily limit closes the tooltip and says when the limit resets', async () => {
     server.failWith(dailyLimitError(resetTimeIn(150)));
     const { showSnackbar } = renderSentence();

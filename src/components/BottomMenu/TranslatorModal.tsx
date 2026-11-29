@@ -19,7 +19,12 @@ import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import BookmarkAddIcon from '@mui/icons-material/BookmarkAdd';
 import AbcIcon from '@mui/icons-material/Abc';
 import TextSnippetIcon from '@mui/icons-material/TextSnippet';
-import { translate, RateLimitMinuteError, RateLimitDailyError } from '../../lib/translate';
+import {
+  translate,
+  RateLimitMinuteError,
+  RateLimitDailyError,
+  TranslationNoticeError,
+} from '../../lib/translate';
 import { TRANSLATION_DEBOUNCE_MS } from '../../constants/translation';
 import { useTranslationContext } from '../../contexts/TranslationContext';
 import { useBackClose } from '../../hooks/useBackClose';
@@ -66,6 +71,7 @@ const ResultActions = styled(Box)(({ theme }) => ({
 
 const getTranslationErrorMessage = (err: unknown): string => {
   if (err instanceof RateLimitMinuteError) return 'Too many requests. Please wait a moment.';
+  if (err instanceof TranslationNoticeError) return err.message;
   console.error('Translation error:', err);
   return 'Translation failed. Please try again.';
 };

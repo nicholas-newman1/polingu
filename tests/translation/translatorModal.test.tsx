@@ -13,6 +13,7 @@ import { resetCallables } from './support/fakeFunctions';
 import {
   dailyLimitError,
   fakeTranslateServer,
+  functionsError,
   minuteLimitError,
   RESET_TIME,
   type FakeTranslateServer,
@@ -221,6 +222,19 @@ describe('translator errors', () => {
     await pause();
 
     expect(dialog()).toHaveTextContent('Too many requests. Please wait a moment.');
+  });
+
+  test('translation paused by the kill switch says it is unavailable for now', async () => {
+    server.failWith(functionsError('unavailable', 'This service is temporarily unavailable.'));
+    renderTranslator();
+    await openTranslator();
+
+    type('cat');
+    await pause();
+
+    expect(dialog()).toHaveTextContent(
+      'Translation is temporarily unavailable. Please try again later.'
+    );
   });
 
   test('any other failure says the translation failed', async () => {

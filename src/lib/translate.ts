@@ -45,6 +45,28 @@ export class RateLimitDailyError extends Error {
   }
 }
 
+/** A refusal the learner can understand: `short` fits a tooltip, `message` a snackbar or dialog. */
+export class TranslationNoticeError extends Error {
+  readonly short: string;
+
+  constructor(short: string, message: string) {
+    super(message);
+    this.name = 'TranslationNoticeError';
+    this.short = short;
+  }
+}
+
+/** Guests can't translate: the server only translates for signed-in learners. */
+const signInRequired = () =>
+  new TranslationNoticeError('Sign in to translate', 'Sign in to translate words and phrases.');
+
+/** The server's kill switch has paused translation for everyone. */
+const translationPaused = () =>
+  new TranslationNoticeError(
+    'Translation unavailable',
+    'Translation is temporarily unavailable. Please try again later.'
+  );
+
 interface TooltipErrorHandlers {
   setError: (message: string) => void;
   showSnackbar: (message: string, severity: 'warning' | 'error') => void;
@@ -56,6 +78,9 @@ export function handleTooltipTranslationError(err: unknown, handlers: TooltipErr
   if (err instanceof RateLimitMinuteError) {
     handlers.setError('Too many requests');
     handlers.showSnackbar('Too many requests. Please wait a moment.', 'warning');
+  } else if (err instanceof TranslationNoticeError) {
+    handlers.setError(err.short);
+    handlers.showSnackbar(err.message, 'warning');
   } else if (err instanceof RateLimitDailyError) {
     handlers.onDailyLimit(err.resetTime);
   } else {
@@ -143,6 +168,9 @@ export async function translate(
     if (firebaseError.code === 'functions/resource-exhausted') {
       throw new RateLimitMinuteError();
     }
+
+    if (firebaseError.code === 'functions/unauthenticated') throw signInRequired();
+    if (firebaseError.code === 'functions/unavailable') throw translationPaused();
 
     throw error;
   }
