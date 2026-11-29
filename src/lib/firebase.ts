@@ -22,11 +22,11 @@ export const app = initializeApp(firebaseConfig);
 
 /**
  * reCAPTCHA Enterprise site key for App Check, which lets Cloud Functions refuse calls that
- * don't come from this app. Like the API key above it is public. Empty until the web app is
- * registered for App Check in the Firebase console; enforcement is switched on separately
- * (ENFORCE_APP_CHECK in functions/src/shared/firebase.ts).
+ * don't come from this app. Like the API key above it is public. Its allowed domains are the
+ * web.app and firebaseapp.com hosts and the phone preview's ngrok host. Enforcement is
+ * switched on separately (ENFORCE_APP_CHECK in functions/src/shared/firebase.ts).
  */
-const APP_CHECK_SITE_KEY = '';
+const APP_CHECK_SITE_KEY = '6LeRWDcuAAAAADzPGkHAsJZS3WzdeS7FhVsNfyLc';
 
 if (APP_CHECK_SITE_KEY) {
   if (import.meta.env.DEV) {
