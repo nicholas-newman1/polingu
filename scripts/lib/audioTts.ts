@@ -1,5 +1,6 @@
 import { TextToSpeechClient, protos } from '@google-cloud/text-to-speech';
 import { Storage } from '@google-cloud/storage';
+import { JWT } from 'google-auth-library';
 import { writeFileSync, mkdirSync, existsSync, readFileSync } from 'fs';
 import { resolve } from 'path';
 
@@ -29,7 +30,15 @@ function getServiceAccountPath(): string {
 
 const credentials = JSON.parse(readFileSync(getServiceAccountPath(), 'utf-8'));
 
-const ttsClient = new TextToSpeechClient({ credentials });
+// google-auth-library 11 deprecates passing a key as `credentials`; hand it a client instead.
+const ttsClient = new TextToSpeechClient({
+  authClient: new JWT({
+    email: credentials.client_email,
+    key: credentials.private_key,
+    scopes: ['https://www.googleapis.com/auth/cloud-platform'],
+  }),
+  projectId: credentials.project_id,
+});
 const storage = new Storage({ credentials, projectId: credentials.project_id });
 
 const BUCKET_NAME = 'polingu-audio';
