@@ -79,6 +79,14 @@ function VocabularyDetails({ editMode, children }: { editMode: boolean; children
   );
 }
 
+/** What a new word's form starts with, when it is opened from a translation. */
+export interface VocabularyPrefill {
+  polish: string;
+  english: string;
+  partOfSpeech?: PartOfSpeech;
+  gender?: NounGender;
+}
+
 interface FormData {
   polish: string;
   english: string;
@@ -93,7 +101,7 @@ interface AddVocabularyModalProps {
   onClose: () => void;
   onSave: (word: Omit<CustomVocabularyWord, 'id' | 'isCustom' | 'createdAt'>) => ModalSaveResult;
   editWord?: CustomVocabularyWord | VocabularyWord | null;
-  initialValues?: { polish: string; english: string };
+  initialValues?: VocabularyPrefill;
   onAudioUpdated?: (audioUrl: string) => void;
 }
 
@@ -102,14 +110,14 @@ const ensureExampleIds = (examples: ExampleSentence[]): ExampleSentence[] =>
 
 const getDefaultValues = (
   editWord?: CustomVocabularyWord | VocabularyWord | null,
-  initialValues?: { polish: string; english: string }
+  initialValues?: VocabularyPrefill
 ): FormData => {
   const prefill = editWord ?? initialValues;
   return {
     polish: prefill?.polish || '',
     english: prefill?.english || '',
-    partOfSpeech: editWord?.partOfSpeech || '',
-    gender: editWord?.gender || '',
+    partOfSpeech: prefill?.partOfSpeech || '',
+    gender: prefill?.gender || '',
     notes: editWord?.notes || '',
     examples: ensureExampleIds(editWord?.examples || []),
   };

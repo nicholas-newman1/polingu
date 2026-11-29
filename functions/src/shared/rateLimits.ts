@@ -69,10 +69,12 @@ export async function reserveTranslationBudget(
 }
 
 /** Paid work a learner may start a limited number of times per UTC day. */
-export type DailyAllowance = 'aiAssessments' | 'audioItems';
+export type DailyAllowance = 'aiAssessments' | 'audioItems' | 'explanations';
 
 /** CEFR level checks a learner's custom vocabulary examples may use per day. */
 export const MAX_AI_ASSESSMENTS_PER_DAY = 100;
+/** Word and phrase explanations a learner may have OpenAI write per day; cached ones are free. */
+export const MAX_EXPLANATIONS_PER_DAY = 50;
 /** Audio items (uploads or text-to-audio) a learner may create per day, deleted ones included. */
 export const MAX_AUDIO_ITEMS_PER_DAY = 5;
 

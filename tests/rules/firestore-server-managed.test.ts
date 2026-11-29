@@ -1,6 +1,7 @@
 /**
  * User documents that Cloud Functions create and delete: uploaded audio items,
- * books and their chapters, and rate-limit counters. The owner may read them and
+ * books and their chapters, and rate-limit counters, plus the shared cache of word
+ * explanations that only the explainTranslation function reads and writes. The owner may read them and
  * rename a few display fields, but must not forge, delete or repoint them (a
  * forged storagePath would let the delete callables remove someone else's
  * files, and a client-written rate limit would bypass the quota).
@@ -293,6 +294,33 @@ describe('rate limits (userRateLimits/{uid})', () => {
     await seedDoc(env(), path, limits);
     for (const db of [owner(), asUser(env(), 'admin-user', { admin: true }).firestore()]) {
       await assertFails(getDocs(collection(db, 'userRateLimits')));
+    }
+  });
+});
+
+describe('word explanations (translationExplanations/{id})', () => {
+  const path = 'translationExplanations/abc123';
+  const cached = {
+    version: 1,
+    createdAt: 1_764_100_000_000,
+    explanation: { kind: 'none', reason: 'A name.' },
+  };
+
+  const clients = () =>
+    [
+      ['a learner', owner()],
+      ['an admin', asUser(env(), 'admin-user', { admin: true }).firestore()],
+      ...OUTSIDERS.map((who) => [who, outsider(env(), who).firestore()] as const),
+    ] as const;
+
+  test('no client can read, list or forge a cached explanation', async () => {
+    await seedDoc(env(), path, cached);
+    for (const [, db] of clients()) {
+      await assertFails(getDoc(doc(db, path)));
+      await assertFails(getDocs(collection(db, 'translationExplanations')));
+      await assertFails(setDoc(doc(db, 'translationExplanations/forged'), cached));
+      await assertFails(updateDoc(doc(db, path), { version: 2 }));
+      await assertFails(deleteDoc(doc(db, path)));
     }
   });
 });

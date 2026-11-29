@@ -70,8 +70,11 @@ export function PrivacyPolicyPage() {
           <li>
             <strong>OpenAI</strong> transcribes audio you upload and audio made from your text, to
             show the words in time with the audio. It also estimates the difficulty level of example
-            sentences you add to your own vocabulary. OpenAI doesn&apos;t use this data to train its
-            models and may keep it for up to 30 days to monitor for abuse.
+            sentences you add to your own vocabulary, and explains a word or short phrase when you
+            ask for more about it, given the sentence it is in. {SITE_NAME} keeps those explanations
+            without your account or the sentence, so the same question is answered again without
+            asking OpenAI. OpenAI doesn&apos;t use this data to train its models and may keep it for
+            up to 30 days to monitor for abuse.
           </li>
           <li>
             <strong>Sentry</strong> receives a report when the app hits an error, so it can be

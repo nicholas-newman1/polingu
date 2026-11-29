@@ -19,6 +19,7 @@ import { translate, translationCacheKey, wordToTranslate } from '../lib/translat
 import { useDismissOnOutsideClick } from '../hooks/useDismissOnOutsideClick';
 import { useSyncProps } from '../hooks/useSyncProps';
 import {
+  ExplainButton,
   TooltipContent,
   TooltipIconButton,
   TranslationTooltipBody,
@@ -148,6 +149,15 @@ function PhraseTooltip({
           loading={loading}
           iconSize={16}
         >
+          <ExplainButton
+            text={selectedPhrase}
+            getContext={() =>
+              getSentenceContextRef.current?.(getSelectedIndices()) ?? sentenceContext
+            }
+            translation={translation}
+            iconSize={16}
+            onOpen={closePhraseTooltip}
+          />
           {showSaveMenu ? (
             <>
               <Divider
@@ -385,7 +395,15 @@ function WordTooltip({
               )
             }
             onAddToVocabulary={addToVocabulary ? handleAddToVocabulary : undefined}
-          />
+          >
+            <ExplainButton
+              text={text}
+              getContext={() => activeWord.sentenceContext}
+              translation={translation}
+              iconSize={14}
+              onOpen={closeWordTooltip}
+            />
+          </TranslationTooltipBody>
         )}
       </TooltipContent>
     </WordTooltipPopper>

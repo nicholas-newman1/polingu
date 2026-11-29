@@ -1,6 +1,7 @@
 import './shared/firebase.js';
 
 export { translate } from './callables/translate.js';
+export { explainTranslation } from './callables/explainTranslation.js';
 export { generateExample } from './callables/generateExample.js';
 export { generateSentences } from './callables/generateSentences.js';
 export { discoverCurriculum } from './callables/discoverCurriculum.js';

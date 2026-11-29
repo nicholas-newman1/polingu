@@ -233,6 +233,11 @@ service cloud.firestore {
       allow read: if request.auth != null && request.auth.uid == userId;
     }
 
+    // Word explanations - written and read only by the explainTranslation function
+    match /translationExplanations/{explanationId} {
+      allow read, write: if false;
+    }
+
     // Sentences - public read, admin write
     match /sentences/{sentenceId} {
       allow read: if true;

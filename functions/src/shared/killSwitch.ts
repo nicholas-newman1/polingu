@@ -1,7 +1,10 @@
 import { HttpsError } from 'firebase-functions/https';
 import { db } from './firebase.js';
 
-/** `ai` covers OpenAI calls that learners' own content triggers, outside the other three. */
+/**
+ * `ai` covers OpenAI calls that learners' own content or requests trigger, outside the other
+ * three: CEFR checks and word explanations.
+ */
 export type KillSwitchFlag = 'translate' | 'audio' | 'books' | 'ai';
 
 interface KillSwitchDoc {

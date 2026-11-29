@@ -3,7 +3,7 @@ import reprioritizeVocabularyWord, {
   prioritizeNewVocabularyWord,
 } from '../lib/storage/reprioritizeVocabularyWord';
 import { findWordWithSamePolish } from '../lib/utils/findDuplicateCustomVocabularyPolish';
-import type { CustomVocabularyWord, VocabularyWordId } from '../types/vocabulary';
+import type { CustomVocabularyWord, VocabularyWord, VocabularyWordId } from '../types/vocabulary';
 import { useReprioritize } from './useReprioritize';
 import { useSnackbar } from '../contexts/SnackbarContext';
 import { useVocabulary } from './useReviewData';
@@ -12,7 +12,7 @@ const BUILT_IN_DUPLICATE_MESSAGE = 'This Polish word is already in the built-in 
 const STUDY_NEXT_MESSAGE = 'Word moved to the front of your new words.';
 
 export function useReprioritizeVocabularyWord() {
-  const { progress, systemWords } = useVocabulary();
+  const { progress, customWords, systemWords } = useVocabulary();
   const { showSnackbar } = useSnackbar();
   const { canReprioritize, reprioritize, showDuplicateError, updateEachStore } = useReprioritize({
     progress,
@@ -60,5 +60,19 @@ export function useReprioritizeVocabularyWord() {
     [systemWords, showDuplicateError, canReprioritize, showSnackbar, studyNext]
   );
 
-  return { canReprioritize, reprioritize, showDuplicateError, reportDuplicatePolish };
+  /** The learner's custom word, else the built-in word, whose Polish is `polish`. */
+  const findInDeck = useCallback(
+    (polish: string): VocabularyWord | undefined =>
+      findWordWithSamePolish(customWords, polish) ?? findWordWithSamePolish(systemWords, polish),
+    [customWords, systemWords]
+  );
+
+  return {
+    canReprioritize,
+    reprioritize,
+    showDuplicateError,
+    reportDuplicatePolish,
+    studyNext,
+    findInDeck,
+  };
 }

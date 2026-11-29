@@ -117,7 +117,7 @@ const MAX_CONTEXT_LENGTH = 1000;
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Cuts a context over the server's limit down to the stretch around `text`. */
-function fitContext(context: string | undefined, text: string): string | undefined {
+export function fitContext(context: string | undefined, text: string): string | undefined {
   if (!context || context.length <= MAX_CONTEXT_LENGTH) return context;
   const pattern = text.trim().split(/\s+/).map(escapeRegExp).join('\\s+');
   const match = new RegExp(pattern, 'iu').exec(context);

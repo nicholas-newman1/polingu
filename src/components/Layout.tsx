@@ -14,6 +14,7 @@ import { BottomMenuBar } from './BottomMenu/BottomMenuBar';
 import { useAuthContext } from '../contexts/AuthContext';
 import { PageTitleContext, PageTitleProvider } from '../contexts/PageTitleContext';
 import { AddToVocabularyProvider } from '../contexts/AddToVocabularyContext';
+import { ExplainTranslationProvider } from '../contexts/ExplainTranslationContext';
 import { AddSentenceProvider } from '../contexts/AddSentenceContext';
 import { ListeningMiniBar } from './ListeningMiniBar';
 import { HEADER_HEIGHT } from '../constants/layout';
@@ -128,50 +129,52 @@ function LayoutContent() {
   const pageTitle = pageTitleContext?.customTitle || defaultTitle;
   return (
     <AddToVocabularyProvider>
-      <AddSentenceProvider>
-        <PageContainer>
-          <MainArea>
-            <HeaderRow>
-              {!onDashboard && (
-                <BoxIconButton
-                  variant="outlined"
-                  onClick={() => navigate('/dashboard')}
-                  size="small"
-                  aria-label="Home"
-                >
-                  <Home />
-                </BoxIconButton>
-              )}
-              <Box sx={{ flex: 1, minWidth: 0, overflow: 'hidden' }}>
-                <Header
-                  user={user}
-                  onSignOut={handleSignOut}
-                  pageTitle={pageTitle}
-                  backPath={
-                    BACK_ROUTES[location.pathname] ||
-                    BACK_ROUTE_PATTERNS.find((p) => p.pattern.test(location.pathname))?.backPath
-                  }
-                />
-              </Box>
-            </HeaderRow>
+      <ExplainTranslationProvider>
+        <AddSentenceProvider>
+          <PageContainer>
+            <MainArea>
+              <HeaderRow>
+                {!onDashboard && (
+                  <BoxIconButton
+                    variant="outlined"
+                    onClick={() => navigate('/dashboard')}
+                    size="small"
+                    aria-label="Home"
+                  >
+                    <Home />
+                  </BoxIconButton>
+                )}
+                <Box sx={{ flex: 1, minWidth: 0, overflow: 'hidden' }}>
+                  <Header
+                    user={user}
+                    onSignOut={handleSignOut}
+                    pageTitle={pageTitle}
+                    backPath={
+                      BACK_ROUTES[location.pathname] ||
+                      BACK_ROUTE_PATTERNS.find((p) => p.pattern.test(location.pathname))?.backPath
+                    }
+                  />
+                </Box>
+              </HeaderRow>
 
-            <ContentArea>
-              <ScrollToTopOnNavigate />
-              <Suspense fallback={<PageLoading />}>
-                <Outlet />
-              </Suspense>
-            </ContentArea>
-          </MainArea>
+              <ContentArea>
+                <ScrollToTopOnNavigate />
+                <Suspense fallback={<PageLoading />}>
+                  <Outlet />
+                </Suspense>
+              </ContentArea>
+            </MainArea>
 
-          <CheatSheetDrawers />
-          <TranslatorModal />
-          <LimitReachedDialog />
+            <CheatSheetDrawers />
+            <TranslatorModal />
+            <LimitReachedDialog />
 
-          {user && <QuickAddFab />}
-          <ListeningMiniBar />
-          <BottomMenuBar showTranslator={!!user} />
-        </PageContainer>
-      </AddSentenceProvider>
+            {user && <QuickAddFab />}
+            <ListeningMiniBar />
+            <BottomMenuBar showTranslator={!!user} />
+          </PageContainer>
+        </AddSentenceProvider>
+      </ExplainTranslationProvider>
     </AddToVocabularyProvider>
   );
 }

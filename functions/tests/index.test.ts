@@ -66,6 +66,7 @@ describe('deployed functions', () => {
 
   test.each([
     ['translate', ['DEEPL_API_KEY']],
+    ['explainTranslation', ['OPENAI_API_KEY']],
     ['processSentence', ['DEEPL_API_KEY', 'OPENAI_API_KEY']],
     ['generateExample', ['OPENAI_API_KEY']],
     ['generateSentences', ['OPENAI_API_KEY']],

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
-import { AddVocabularyModal } from '../components/AddVocabularyModal';
+import { AddVocabularyModal, type VocabularyPrefill } from '../components/AddVocabularyModal';
 import { customVocabularyStorage } from '../lib/storage/customVocabulary';
 import type { CustomVocabularyWord } from '../types/vocabulary';
 import { createCustomItem } from '../types/customItems';
@@ -10,8 +10,11 @@ import { useCustomItemWrites } from '../hooks/useCustomItemWrites';
 
 type NewWord = Omit<CustomVocabularyWord, 'id' | 'isCustom' | 'createdAt'>;
 
+/** A base form's grammar, when an explanation knows it. */
+type VocabularyDetails = Pick<VocabularyPrefill, 'partOfSpeech' | 'gender'>;
+
 interface AddToVocabularyContextType {
-  openAddToVocabulary: (polish: string, english: string) => void;
+  openAddToVocabulary: (polish: string, english: string, details?: VocabularyDetails) => void;
 }
 
 export const AddToVocabularyContext = createContext<AddToVocabularyContextType | null>(null);
@@ -22,21 +25,23 @@ interface AddToVocabularyProviderProps {
 
 export function AddToVocabularyProvider({ children }: AddToVocabularyProviderProps) {
   const [modalOpen, setModalOpen] = useState(false);
-  const [initialValues, setInitialValues] = useState<
-    { polish: string; english: string } | undefined
-  >();
+  const [initialValues, setInitialValues] = useState<VocabularyPrefill | undefined>();
 
   const { customWords, setCustomWords } = useVocabulary();
   const { reportDuplicatePolish } = useReprioritizeVocabularyWord();
   const { add } = useCustomItemWrites(customVocabularyStorage, setCustomWords);
 
-  const openAddToVocabulary = useCallback((polish: string, english: string) => {
-    setInitialValues({
-      polish: normalizeVocabularyPrefill(polish),
-      english: normalizeVocabularyPrefill(english),
-    });
-    setModalOpen(true);
-  }, []);
+  const openAddToVocabulary = useCallback(
+    (polish: string, english: string, details: VocabularyDetails = {}) => {
+      setInitialValues({
+        polish: normalizeVocabularyPrefill(polish),
+        english: normalizeVocabularyPrefill(english),
+        ...details,
+      });
+      setModalOpen(true);
+    },
+    []
+  );
 
   // Every translatable word reads this context, so a stable value keeps them from re-rendering.
   const value = useMemo(() => ({ openAddToVocabulary }), [openAddToVocabulary]);
