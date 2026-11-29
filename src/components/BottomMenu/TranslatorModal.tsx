@@ -23,6 +23,7 @@ import { translate, RateLimitMinuteError, RateLimitDailyError } from '../../lib/
 import { TRANSLATION_DEBOUNCE_MS } from '../../constants/translation';
 import { useTranslationContext } from '../../contexts/TranslationContext';
 import { useBackClose } from '../../hooks/useBackClose';
+import { useSyncProps } from '../../hooks/useSyncProps';
 import { useSnackbar } from '../../contexts/SnackbarContext';
 import { useAddToVocabulary } from '../../contexts/AddToVocabularyContext';
 import { useAddSentence } from '../../contexts/AddSentenceContext';
@@ -164,13 +165,17 @@ export function TranslatorModal() {
     return () => viewport.removeEventListener('resize', handleResize);
   }, [open]);
 
+  // A new request clears the previous answer at once, before its debounce runs out.
+  useSyncProps({ open, text, direction }, () => {
+    setResult('');
+    setError(null);
+    setLoading(false);
+  });
+
   useEffect(() => {
     // Firebase calls keep running; only the latest input may update the UI.
     let stale = false;
 
-    setResult('');
-    setError(null);
-    setLoading(false);
     if (!open || !text.trim()) return;
 
     const timeoutId = setTimeout(async () => {

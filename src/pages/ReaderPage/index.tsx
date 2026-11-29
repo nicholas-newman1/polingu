@@ -97,11 +97,7 @@ export function ReaderPage() {
   }, []);
 
   useEffect(() => {
-    if (!bookId) {
-      setError({ message: 'No book ID provided', canRetry: false });
-      setLoading(false);
-      return;
-    }
+    if (!bookId) return;
 
     let cancelled = false;
     const loadBook = async () => {
@@ -248,6 +244,15 @@ export function ReaderPage() {
     },
     [progress, bookId, commitProgress]
   );
+
+  if (!bookId) {
+    return (
+      <ReaderLoadError
+        error={{ message: 'No book ID provided', canRetry: false }}
+        onRetry={retryLoad}
+      />
+    );
+  }
 
   if (loading) {
     return (

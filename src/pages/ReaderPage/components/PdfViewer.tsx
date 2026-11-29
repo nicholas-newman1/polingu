@@ -75,6 +75,12 @@ interface WordPosition {
   fontSize: number;
 }
 
+interface DrawnPage {
+  words: WordPosition[];
+  width: number;
+  height: number;
+}
+
 interface PdfViewerProps {
   pdfUrl: string;
   bookId: string;
@@ -149,6 +155,8 @@ export function PdfViewer({
   const [words, setWords] = useState<WordPosition[]>([]);
   const [zoom, setZoom] = useState(() => getStoredZoom(bookId));
   const [initialRenderDone, setInitialRenderDone] = useState(false);
+  // The drawn page's size in CSS pixels, which the text layer over it matches.
+  const [pageSize, setPageSize] = useState<{ width: number; height: number } | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -193,8 +201,9 @@ export function PdfViewer({
     };
   }, [pdfUrl]);
 
-  const renderPage = useCallback(async () => {
-    if (!pdf || !canvasRef.current || !containerRef.current) return;
+  /** Draws the current page on the canvas and returns where its words are. */
+  const drawPage = useCallback(async (): Promise<DrawnPage | null> => {
+    if (!pdf || !canvasRef.current || !containerRef.current) return null;
 
     try {
       const page = await pdf.getPage(currentPage);
@@ -211,7 +220,7 @@ export function PdfViewer({
 
       const canvas = canvasRef.current;
       const context = canvas.getContext('2d');
-      if (!context) return;
+      if (!context) return null;
 
       const pixelRatio = window.devicePixelRatio || 1;
 
@@ -298,38 +307,51 @@ export function PdfViewer({
         });
       }
 
-      setWords(wordPositions);
-      if (!initialRenderDone) setInitialRenderDone(true);
+      return {
+        words: wordPositions,
+        width: scaledViewport.width,
+        height: scaledViewport.height,
+      };
     } catch (err) {
       console.error('Failed to render page:', err);
+      return null;
     }
-  }, [pdf, currentPage, zoom, initialRenderDone]);
+  }, [pdf, currentPage, zoom]);
 
+  // Draw the page when it, the zoom or the window size changes.
   useEffect(() => {
-    renderPage();
-  }, [renderPage]);
+    let cancelled = false;
+    const draw = () => {
+      drawPage().then((drawn) => {
+        if (cancelled || !drawn) return;
+        setWords(drawn.words);
+        setPageSize({ width: drawn.width, height: drawn.height });
+        setInitialRenderDone(true);
+      });
+    };
+
+    draw();
+    window.addEventListener('resize', draw);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('resize', draw);
+    };
+  }, [drawPage]);
 
   useEffect(() => {
     if (initialRenderDone) localStorage.setItem(`polingu_zoom_${bookId}`, String(zoom));
   }, [zoom, bookId, initialRenderDone]);
 
   const onPageChangeRef = useRef(onPageChange);
-  onPageChangeRef.current = onPageChange;
+  useEffect(() => {
+    onPageChangeRef.current = onPageChange;
+  }, [onPageChange]);
 
   useEffect(() => {
     if (onPageChangeRef.current && totalPages > 0) {
       onPageChangeRef.current(currentPage, totalPages);
     }
   }, [currentPage, totalPages]);
-
-  useEffect(() => {
-    const handleResize = () => {
-      renderPage();
-    };
-
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, [renderPage]);
 
   const goToPage = useCallback(
     (page: number) => {
@@ -420,8 +442,8 @@ export function PdfViewer({
           <Canvas ref={canvasRef} />
           <TextLayer
             sx={{
-              width: canvasRef.current?.style.width || 'auto',
-              height: canvasRef.current?.style.height || 'auto',
+              width: pageSize ? `${pageSize.width}px` : 'auto',
+              height: pageSize ? `${pageSize.height}px` : 'auto',
             }}
           >
             <TranslatableText>

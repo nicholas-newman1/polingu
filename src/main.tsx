@@ -1,4 +1,4 @@
-import { StrictMode, lazy } from 'react';
+import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { ColorModeProvider } from './contexts/ColorModeContext';
@@ -37,17 +37,7 @@ import { ListeningProvider } from './contexts/ListeningContext';
 import { ListeningHubPage } from './pages/ListeningHubPage';
 import { ListeningPlayerPage } from './pages/ListeningPlayerPage';
 import { setUpDevMute } from './lib/devMute';
-
-// Loaded on first visit: the reader brings pdf.js, and the admin pages are for admins only.
-const ReaderPage = lazy(() =>
-  import('./pages/ReaderPage').then((m) => ({ default: m.ReaderPage }))
-);
-const SentenceGeneratorPage = lazy(() =>
-  import('./pages/SentenceGenerator').then((m) => ({ default: m.SentenceGeneratorPage }))
-);
-const AdminContentPage = lazy(() =>
-  import('./pages/AdminContentPage').then((m) => ({ default: m.AdminContentPage }))
-);
+import { ReaderPage, SentenceGeneratorPage, AdminContentPage } from './pages/lazyPages';
 
 if (import.meta.env.DEV) setUpDevMute();
 

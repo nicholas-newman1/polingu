@@ -41,7 +41,9 @@ function useTranslateIntoEmptyField<K extends TranslationKey>({
   const [translatingKeys, setTranslatingKeys] = useState<Set<K>>(new Set());
 
   const latest = useRef({ getTargetValue, onTranslated });
-  latest.current = { getTargetValue, onTranslated };
+  useEffect(() => {
+    latest.current = { getTargetValue, onTranslated };
+  }, [getTargetValue, onTranslated]);
 
   // The value this hook last wrote into each counterpart.
   const autoFilled = useRef<Map<K, string>>(new Map());

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Box,
@@ -17,6 +17,7 @@ import RemoveIcon from '@mui/icons-material/Remove';
 import PlayArrowRoundedIcon from '@mui/icons-material/PlayArrowRounded';
 import { alpha } from '../lib/theme';
 import { useProgressStats, type AllProgressStats } from '../hooks/useProgressStats';
+import { useSyncProps } from '../hooks/useSyncProps';
 import type { SessionReviewStats } from '../lib/reviewSession/sessionQueue';
 import { DIRECTION_ROUTES, otherDirection } from '../lib/reviewSession/directions';
 import type { TranslationDirection } from '../types/common';
@@ -144,10 +145,7 @@ const FeatureCountBadge = styled(CountBadge)(({ theme }) => ({
 
 function useEditableCount(value: number, setValue: (n: number) => void) {
   const [draft, setDraft] = useState(String(value));
-
-  useEffect(() => {
-    setDraft(String(value));
-  }, [value]);
+  useSyncProps({ value }, () => setDraft(String(value)));
 
   const onChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const raw = e.target.value;

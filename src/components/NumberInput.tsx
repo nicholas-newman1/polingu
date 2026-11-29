@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { TextField } from '@mui/material';
 import { styled } from '../lib/styled';
+import { useSyncProps } from '../hooks/useSyncProps';
 
 const StyledTextField = styled(TextField)<{ $width?: number }>(({ $width = 80 }) => ({
   width: $width,
@@ -20,10 +21,7 @@ interface NumberInputProps {
 
 export function NumberInput({ value, onChange, min = 1, max, width }: NumberInputProps) {
   const [inputValue, setInputValue] = useState(String(value));
-
-  useEffect(() => {
-    setInputValue(String(value));
-  }, [value]);
+  useSyncProps({ value }, () => setInputValue(String(value)));
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setInputValue(e.target.value);

@@ -105,6 +105,8 @@ function getVerbAudioUrls(verbs: Verb[]): Array<{ audioUrl?: string }> {
   return items;
 }
 
+const loadCacheStats = () => Promise.all([getAudioCacheCount(), getAudioCacheSize()]);
+
 export function SettingsPage() {
   const { settings, updateSettings } = useAppSettings();
   const { systemSentences } = useSentences();
@@ -130,16 +132,24 @@ export function SettingsPage() {
     return items.filter((item) => item.audioUrl);
   }, [systemSentences, systemWords, systemDeclensionCards, verbs]);
 
-  // Load cache stats on mount
   const refreshCacheStats = useCallback(async () => {
-    const [count, size] = await Promise.all([getAudioCacheCount(), getAudioCacheSize()]);
+    const [count, size] = await loadCacheStats();
     setCacheCount(count);
     setCacheSize(size);
   }, []);
 
+  // Load cache stats on mount
   useEffect(() => {
-    refreshCacheStats();
-  }, [refreshCacheStats]);
+    let cancelled = false;
+    loadCacheStats().then(([count, size]) => {
+      if (cancelled) return;
+      setCacheCount(count);
+      setCacheSize(size);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleAutoPlayChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     updateSettings({ autoPlayAudio: event.target.checked });

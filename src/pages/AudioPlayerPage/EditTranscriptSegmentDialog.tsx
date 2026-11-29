@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   Button,
   Dialog,
@@ -9,6 +9,7 @@ import {
   Typography,
 } from '@mui/material';
 import { useSaveError } from '../../hooks/useSaveError';
+import { useSyncProps } from '../../hooks/useSyncProps';
 
 interface EditTranscriptSegmentDialogProps {
   open: boolean;
@@ -27,9 +28,10 @@ export function EditTranscriptSegmentDialog({
   const [saving, setSaving] = useState(false);
   const showSaveError = useSaveError();
 
-  useEffect(() => {
+  // Start from the segment's text each time the dialog opens or the segment changes.
+  useSyncProps({ open, initialText }, () => {
     if (open) setDraftText(initialText);
-  }, [open, initialText]);
+  });
 
   const handleSave = async () => {
     const trimmed = draftText.trim();

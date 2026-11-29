@@ -17,6 +17,7 @@ import { useAddSentence } from '../contexts/AddSentenceContext';
 import { useAuthContext } from '../contexts/AuthContext';
 import { translate, translationCacheKey, wordToTranslate } from '../lib/translate';
 import { useDismissOnOutsideClick } from '../hooks/useDismissOnOutsideClick';
+import { useSyncProps } from '../hooks/useSyncProps';
 import {
   TooltipContent,
   TooltipIconButton,
@@ -250,10 +251,14 @@ function WordTooltip({
     closeWordTooltip
   );
 
+  // Editing a translation ends when its tooltip closes.
+  useSyncProps({ activeWord }, () => {
+    if (!activeWord) setIsEditing(false);
+  });
+
   useEffect(() => {
     if (!activeWord) {
       show(null);
-      setIsEditing(false);
       return;
     }
 

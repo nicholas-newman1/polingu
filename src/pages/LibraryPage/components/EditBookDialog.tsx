@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import {
   Box,
   Button,
@@ -10,6 +10,7 @@ import {
 } from '@mui/material';
 import { updateBook } from '../../../lib/reader';
 import { useSnackbar } from '../../../contexts/SnackbarContext';
+import { useSyncProps } from '../../../hooks/useSyncProps';
 import type { Book, BookColor } from '../../../types/reader';
 import { BOOK_COLORS } from '../../../types/reader';
 import { BookTitleAuthorFields } from './BookTitleAuthorFields';
@@ -20,19 +21,19 @@ interface EditBookDialogProps {
 }
 
 export function EditBookDialog({ book, onClose }: EditBookDialogProps) {
-  const [title, setTitle] = useState('');
-  const [author, setAuthor] = useState('');
-  const [color, setColor] = useState<BookColor>('red');
+  const [title, setTitle] = useState(book?.title ?? '');
+  const [author, setAuthor] = useState(book?.author || '');
+  const [color, setColor] = useState<BookColor>(book?.color || 'red');
   const [saving, setSaving] = useState(false);
   const { showSnackbar } = useSnackbar();
 
-  useEffect(() => {
-    if (book) {
-      setTitle(book.title);
-      setAuthor(book.author || '');
-      setColor(book.color || 'red');
-    }
-  }, [book]);
+  // Fill the fields from each book the dialog is opened for.
+  useSyncProps({ book }, () => {
+    if (!book) return;
+    setTitle(book.title);
+    setAuthor(book.author || '');
+    setColor(book.color || 'red');
+  });
 
   const handleClose = () => {
     if (saving) return;
