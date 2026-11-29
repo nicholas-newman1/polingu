@@ -38,7 +38,10 @@ jobs:
         env:
           BUILD_NUMBER: ${{ github.run_number }}
           COMMIT_SHA: ${{ github.sha }}
-      - uses: FirebaseExtended/action-hosting-deploy@v0
+      # Dependabot PRs still run every test above, but get no preview: their code comes from
+      # third-party packages, so they are not given the Firebase deploy credentials.
+      - if: ${{ github.actor != 'dependabot[bot]' }}
+        uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_POLISH_DECLENSION }}

@@ -1,0 +1,35 @@
+# Weekly dependency updates, opened early on Saturdays (UTC), outside the weekday window in
+# AGENTS.md's commit-timestamp policy. Minor and patch updates arrive as one grouped PR per
+# package; majors get their own PRs. Security updates for vulnerable dependencies are
+# separate: they need "Dependabot security updates" switched on in the repository's
+# Code security settings.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: saturday
+    open-pull-requests-limit: 5
+    groups:
+      app-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /functions
+    schedule:
+      interval: weekly
+      day: saturday
+    open-pull-requests-limit: 5
+    groups:
+      functions-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: saturday
+    groups:
+      actions:
+        patterns: ['*']

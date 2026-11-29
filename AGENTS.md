@@ -18,6 +18,30 @@
 
 - Committing and pushing directly to `main` is fine for this project. Don't create a feature branch or pull request unless the user asks for one.
 - A push to `main` deploys to production (`.github/workflows/firebase-hosting-merge.yml`). That workflow runs the tests first and stops the deploy if any fail, but run `npm test` before pushing anyway, plus `npm run test:rules` when `firestore.rules` or `storage.rules` change.
+- That push deploys hosting only. Deploy Cloud Functions with `firebase deploy --only functions`, rules with `firebase deploy --only firestore:rules,storage`, and infrastructure with `terraform apply` in `infra/` (see `infra/README.md`). None of these happens on its own, so a server-side fix protects nothing until it is deployed.
+
+## Security
+
+Anyone with a Google account can sign in, so treat everything a signed-in learner can reach as public. The likely attacker is someone scripting the app to run up costs, not someone stealing data. Check every change that adds or alters a callable, trigger, task, upload path, rule or response header against these rules before pushing it.
+
+- Paid work started by learners: any code a non-admin's request or write can start that calls OpenAI, DeepL, Text-to-Speech or Whisper needs all of the following:
+  - a per-user daily allowance (`readDailyAllowance` and `reserveAiAssessment` in `functions/src/shared/rateLimits.ts`);
+  - a kill-switch check (`assertNotKilled` or `isKilled`);
+  - size limits on the input;
+  - an admin bypass.
+
+  `firestore.rules` doesn't limit what learners write to their own documents, so triggers on `users/{uid}/...` must enforce these themselves.
+- Client-chosen ids and paths: validate them (`isValidItemId` in `functions/src/shared/pendingUpload.ts`), and reject ids containing `/` in callables. For documents only the server writes, use `create()` or an existence check in a transaction rather than `set()`, so one request can't replace another's record or orphan its files.
+- Shared data: a learner's request may write to shared documents (built-in content, `config/...`) only when the result is validated and can't be steered by the learner's input. See the translation cache in `functions/src/callables/translate.ts`. Otherwise keep shared writes admin-only.
+- Uploaded files are hostile input. Parse them with scripting off (PDF.js `isEvalSupported: false`) and keep the parsers (`pdfjs-dist`, `music-metadata`) patched. Never base a limit that saves money on metadata the file states about itself.
+- Admin checks: use `request.auth.token.admin` in callables, or `isAdmin()` in triggers and tasks. Never use a Firestore field a user can write. The client's `isAdmin` only decides what the UI shows.
+- Rules: every new collection or Storage path needs its own `match` in `firestore.rules` or `storage.rules` and a test in `tests/rules/`. There is no catch-all, so anything unmatched stays denied; keep it that way.
+- Content-Security-Policy (`firebase.json`): add an external host only when a feature needs it, and to the narrowest directive. Never add `'unsafe-eval'` or an `'unsafe-inline'` script source.
+- App Check enforcement for callables is set once, in `setGlobalOptions` in `functions/src/shared/firebase.ts`; don't override `enforceAppCheck` on individual functions.
+- Dependencies:
+  - Dependabot opens grouped update PRs every Saturday (`.github/dependabot.yml`), and CI runs the tests on them. Before merging, make sure CI passed; for a major version, read the changelog and try the affected feature.
+  - When changing dependencies, run `npm audit --omit=dev` in the root and in `functions/`. Fix advisories in code that handles user input (uploads, parsers, rendering) first.
+  - Merging a PR on GitHub creates commits dated at the merge, so follow the commit-timestamp policy when merging.
 
 ## Testing signed in
 
