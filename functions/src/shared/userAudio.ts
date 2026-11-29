@@ -1,4 +1,5 @@
 import { db } from './firebase.js';
+import { MAX_AUDIO_ITEMS_PER_DAY, readDailyAllowance } from './rateLimits.js';
 
 export const MAX_FILE_SIZE_USER_AUDIO = 25 * 1024 * 1024;
 export const MAX_DURATION_SECONDS = 600;
@@ -66,23 +67,38 @@ export async function parseAudioDurationSeconds(
   }
 }
 
+/**
+ * Saves a new audio item, refusing an id that is already taken. Learners may keep one item
+ * at a time and create a few a day, so deleting an item and making another can't run up
+ * TTS and Whisper costs without limit; admins are not limited.
+ */
 export async function reserveUserAudioSlot(
   userId: string,
   audioRef: FirebaseFirestore.DocumentReference,
   data: AudioItemData,
   userIsAdmin: boolean
 ): Promise<void> {
-  if (userIsAdmin) {
-    await audioRef.set(data);
-    return;
-  }
   await db.runTransaction(async (tx) => {
-    const existing = await tx.get(
-      db.collection('users').doc(userId).collection('audioItems').limit(MAX_ITEMS_REGULAR)
-    );
-    if (existing.size >= MAX_ITEMS_REGULAR) {
-      throw new Error('Audio limit reached. Delete your existing audio to create a new one.');
+    if ((await tx.get(audioRef)).exists) {
+      throw new Error('This audio item already exists.');
     }
+
+    if (!userIsAdmin) {
+      const existing = await tx.get(
+        db.collection('users').doc(userId).collection('audioItems').limit(MAX_ITEMS_REGULAR)
+      );
+      if (existing.size >= MAX_ITEMS_REGULAR) {
+        throw new Error('Audio limit reached. Delete your existing audio to create a new one.');
+      }
+      const allowance = await readDailyAllowance(tx, userId, 'audioItems', MAX_AUDIO_ITEMS_PER_DAY);
+      if (allowance.exhausted) {
+        throw new Error(
+          `Daily audio limit reached. You can create ${MAX_AUDIO_ITEMS_PER_DAY} audio items a day; try again tomorrow.`
+        );
+      }
+      allowance.spend();
+    }
+
     tx.set(audioRef, data);
   });
 }

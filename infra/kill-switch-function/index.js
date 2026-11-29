@@ -57,6 +57,7 @@ cloudEvent('handleBudgetAlert', async (event) => {
       translateDisabled: true,
       audioDisabled: true,
       booksDisabled: true,
+      aiDisabled: true,
       reason,
       updatedAt: FieldValue.serverTimestamp(),
       lastThresholdExceeded: alertThresholdExceeded,

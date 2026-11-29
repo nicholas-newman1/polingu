@@ -320,6 +320,11 @@ describe('Reading a PDF', () => {
     expect(pdfFile.loaded).toEqual([`https://storage.test/books/users/${UID}/b1/f.pdf`]);
   });
 
+  test('never lets the uploaded file compile code in the page', async () => {
+    await openPdf({ currentPage: 1 });
+    expect(pdfFile.evalAllowed).toEqual([false]);
+  });
+
   test('pages with the arrow buttons and keys, stopping at either end', async () => {
     await openPdf({ currentPage: 4 });
     fireEvent.click(iconButton('ChevronRightIcon'));

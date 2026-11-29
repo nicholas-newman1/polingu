@@ -38,6 +38,9 @@ function validateRequest(data: TranslateRequest) {
   if (targetLang !== 'EN' && targetLang !== 'PL') {
     throw new HttpsError('invalid-argument', 'Target language must be EN or PL.');
   }
+  if (context !== undefined && context !== null && typeof context !== 'string') {
+    throw new HttpsError('invalid-argument', 'Context must be text.');
+  }
   if (context && context.length > 1000) {
     throw new HttpsError('invalid-argument', 'Context too long.');
   }
@@ -46,19 +49,37 @@ function validateRequest(data: TranslateRequest) {
   }
 }
 
-/** Caches a word translation on its source doc, only if the word actually appears in `sourceField`. */
+/** Letters, digits and punctuation: everything a tapped word or selected phrase can hold. */
+const CACHEABLE_TEXT = /^[a-ząćęłńóśźż0-9\s.,!?;:'"„”“‚‘’«»()…–—-]+$/iu;
+
+const isCardId = (id: unknown): id is number => Number.isSafeInteger(id) && (id as number) >= 0;
+
+const isSentenceId = (id: unknown): id is string =>
+  typeof id === 'string' && id.length > 0 && id.length <= 200 && !id.includes('/');
+
+/**
+ * Caches a word translation on a built-in card, which every learner then shows instead of
+ * asking DeepL. Any signed-in learner can call this, so only a plain lookup is cached:
+ * text made only of the card's letters and punctuation (nothing the cache key drops), sent
+ * with no context or with the card's own text, for a word in the card that has no cached
+ * translation yet.
+ */
 async function cacheTranslationOnDoc(
   docRef: FirebaseFirestore.DocumentReference,
   sourceField: string,
-  text: string,
+  { text, context }: Pick<TranslateRequest, 'text' | 'context'>,
   translatedText: string
 ) {
   const cacheKey = cleanTextForCacheKey(text);
-  if (!cacheKey) return;
+  if (!cacheKey || !CACHEABLE_TEXT.test(text)) return;
 
   const snap = await docRef.get();
-  const source = snap.exists ? snap.data()?.[sourceField] : undefined;
-  if (cacheKeyAppearsInSource(cacheKey, typeof source === 'string' ? source : '')) {
+  const data = snap.data();
+  const source = typeof data?.[sourceField] === 'string' ? (data[sourceField] as string) : '';
+  if (context && context.trim() !== source.trim()) return;
+  if (data?.translations?.[cacheKey] !== undefined) return;
+
+  if (cacheKeyAppearsInSource(cacheKey, source)) {
     await docRef.update({ [`translations.${cacheKey}`]: translatedText });
   }
 }
@@ -92,13 +113,13 @@ export const translate = onCall<TranslateRequest, Promise<TranslateResponse>>(
     const translatedText = await requestDeepL(apiKey, text, targetLang, { context, vocabulary });
 
     if (targetLang === 'EN') {
-      if (declensionCardId && typeof declensionCardId === 'number') {
+      if (isCardId(declensionCardId)) {
         const cardRef = db.collection('declensionCards').doc(String(declensionCardId));
-        await cacheTranslationOnDoc(cardRef, 'back', text, translatedText);
+        await cacheTranslationOnDoc(cardRef, 'back', { text, context }, translatedText);
       }
-      if (sentenceId && typeof sentenceId === 'string') {
+      if (isSentenceId(sentenceId)) {
         const sentenceRef = db.collection('sentences').doc(sentenceId);
-        await cacheTranslationOnDoc(sentenceRef, 'polish', text, translatedText);
+        await cacheTranslationOnDoc(sentenceRef, 'polish', { text, context }, translatedText);
       }
     }
 

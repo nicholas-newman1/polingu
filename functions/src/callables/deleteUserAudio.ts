@@ -2,6 +2,7 @@ import { onCall, HttpsError } from 'firebase-functions/https';
 import { DEFAULT_BUCKET } from '../shared/config.js';
 import { db, storage } from '../shared/firebase.js';
 import { AudioItemData } from '../shared/userAudio.js';
+import { deleteItemFiles } from '../shared/pendingUpload.js';
 
 interface DeleteAudioRequest {
   audioId: string;
@@ -16,7 +17,7 @@ export const deleteUserAudio = onCall<DeleteAudioRequest, Promise<{ success: boo
     const userId = request.auth.uid;
     const { audioId } = request.data;
 
-    if (!audioId) {
+    if (!audioId || typeof audioId !== 'string' || audioId.includes('/')) {
       throw new HttpsError('invalid-argument', 'Audio ID required.');
     }
 
@@ -33,14 +34,12 @@ export const deleteUserAudio = onCall<DeleteAudioRequest, Promise<{ success: boo
       throw new HttpsError('permission-denied', 'Not your audio item.');
     }
 
-    if (audio.storagePath) {
-      try {
-        const bucket = storage.bucket(DEFAULT_BUCKET);
-        await bucket.file(audio.storagePath).delete();
-      } catch {
-        // File might not exist
-      }
-    }
+    await deleteItemFiles(
+      storage.bucket(DEFAULT_BUCKET),
+      `audio/users/${userId}`,
+      audioId,
+      audio.storagePath
+    );
 
     await audioRef.delete();
 

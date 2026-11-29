@@ -53,13 +53,65 @@ export async function reserveTranslationBudget(
     }
 
     const charsUsedAfter = dailyCharsUsed + charCount;
-    tx.set(ref, {
-      dailyCharsUsed: charsUsedAfter,
-      dailyCharsDate: today,
-      recentRequests: [...recentRequests, Date.now()],
-    } satisfies RateLimitDoc);
+    // Merged, so the daily allowances below that share this doc are kept.
+    tx.set(
+      ref,
+      {
+        dailyCharsUsed: charsUsedAfter,
+        dailyCharsDate: today,
+        recentRequests: [...recentRequests, Date.now()],
+      } satisfies RateLimitDoc,
+      { merge: true }
+    );
 
     return { charsUsedAfter };
+  });
+}
+
+/** Paid work a learner may start a limited number of times per UTC day. */
+export type DailyAllowance = 'aiAssessments' | 'audioItems';
+
+/** CEFR level checks a learner's custom vocabulary examples may use per day. */
+export const MAX_AI_ASSESSMENTS_PER_DAY = 100;
+/** Audio items (uploads or text-to-audio) a learner may create per day, deleted ones included. */
+export const MAX_AUDIO_ITEMS_PER_DAY = 5;
+
+/**
+ * Reads a learner's use of `allowance` today inside `tx`. `spend()` records one more use;
+ * call it after the transaction's other reads, since Firestore needs every read before
+ * any write.
+ */
+export async function readDailyAllowance(
+  tx: FirebaseFirestore.Transaction,
+  userId: string,
+  allowance: DailyAllowance,
+  limit: number
+): Promise<{ exhausted: boolean; spend: () => void }> {
+  const ref = db.collection('userRateLimits').doc(userId);
+  const today = getUTCDateString();
+  const data = (await tx.get(ref)).data();
+  const used = data?.[`${allowance}Date`] === today ? Number(data[`${allowance}Used`]) || 0 : 0;
+
+  return {
+    exhausted: used >= limit,
+    spend: () => {
+      tx.set(ref, { [`${allowance}Date`]: today, [`${allowance}Used`]: used + 1 }, { merge: true });
+    },
+  };
+}
+
+/** Spends one of the learner's daily CEFR checks; false when today's are used up. */
+export function reserveAiAssessment(userId: string): Promise<boolean> {
+  return db.runTransaction(async (tx) => {
+    const allowance = await readDailyAllowance(
+      tx,
+      userId,
+      'aiAssessments',
+      MAX_AI_ASSESSMENTS_PER_DAY
+    );
+    if (allowance.exhausted) return false;
+    allowance.spend();
+    return true;
   });
 }
 

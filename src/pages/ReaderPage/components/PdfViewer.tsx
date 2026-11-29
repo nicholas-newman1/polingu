@@ -164,7 +164,9 @@ export function PdfViewer({
         setLoading(true);
         setError(null);
 
-        const loadingTask = pdfjsLib.getDocument(pdfUrl);
+        // Books are uploaded files, so never let one compile code: with eval allowed, a
+        // crafted font can run script in the app (CVE-2024-4367). The CSP also forbids it.
+        const loadingTask = pdfjsLib.getDocument({ url: pdfUrl, isEvalSupported: false });
         const pdfDoc = await loadingTask.promise;
 
         if (cancelled) return;

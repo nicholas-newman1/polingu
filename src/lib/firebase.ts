@@ -1,4 +1,5 @@
 import { initializeApp } from 'firebase/app';
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
 import {
   initializeFirestore,
   persistentLocalCache,
@@ -18,6 +19,29 @@ const firebaseConfig = {
 };
 
 export const app = initializeApp(firebaseConfig);
+
+/**
+ * reCAPTCHA Enterprise site key for App Check, which lets Cloud Functions refuse calls that
+ * don't come from this app. Like the API key above it is public. Empty until the web app is
+ * registered for App Check in the Firebase console; enforcement is switched on separately
+ * (ENFORCE_APP_CHECK in functions/src/shared/firebase.ts).
+ */
+const APP_CHECK_SITE_KEY = '';
+
+if (APP_CHECK_SITE_KEY) {
+  if (import.meta.env.DEV) {
+    // Dev servers are not on the key's domain list. With `true`, the SDK logs a debug token
+    // to register under App Check > Manage debug tokens; set VITE_APP_CHECK_DEBUG_TOKEN in
+    // .env.local to reuse a registered one.
+    (self as { FIREBASE_APPCHECK_DEBUG_TOKEN?: string | boolean }).FIREBASE_APPCHECK_DEBUG_TOKEN =
+      import.meta.env.VITE_APP_CHECK_DEBUG_TOKEN || true;
+  }
+  initializeAppCheck(app, {
+    provider: new ReCaptchaEnterpriseProvider(APP_CHECK_SITE_KEY),
+    isTokenAutoRefreshEnabled: true,
+  });
+}
+
 export const db = initializeFirestore(app, {
   localCache: persistentLocalCache({
     tabManager: persistentMultipleTabManager(),

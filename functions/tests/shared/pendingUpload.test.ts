@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { StorageObjectData } from 'firebase-functions/storage';
-import { parsePendingUpload } from '../../src/shared/pendingUpload.js';
+import { isValidItemId, parsePendingUpload } from '../../src/shared/pendingUpload.js';
 
 const object = (fields: Partial<StorageObjectData>) =>
   ({ bucket: 'bucket', size: 1234, contentType: 'audio/mpeg', ...fields }) as StorageObjectData;
@@ -47,4 +47,20 @@ describe('parsePendingUpload', () => {
   ])('ignores %s', (_case, name) => {
     expect(parsePendingUpload(object({ name }), 'audio')).toBeNull();
   });
+});
+
+describe('isValidItemId', () => {
+  test.each(['3f2b9c1e-8d4a-4f6b-9e2a-1c5d7e8f9a0b', 'Xk2pQ9rT4mN7vB1cL8dF', 'item_9'])(
+    'accepts the app’s ids, such as %s',
+    (id) => {
+      expect(isValidItemId(id)).toBe(true);
+    }
+  );
+
+  test.each(['pending', 'cards', '', 'a/b', 'a.b', '__x__', 'x'.repeat(129), 42, undefined])(
+    'refuses %j',
+    (id) => {
+      expect(isValidItemId(id)).toBe(false);
+    }
+  );
 });

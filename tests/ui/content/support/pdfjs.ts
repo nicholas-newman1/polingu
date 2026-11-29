@@ -14,11 +14,14 @@ export const pdfFile = {
   broken: false,
   /** URLs the viewer asked to load. */
   loaded: [] as string[],
+  /** Whether each load let PDF.js compile code from the file (`isEvalSupported`). */
+  evalAllowed: [] as boolean[],
   reset() {
     this.numPages = 5;
     this.text = {};
     this.broken = false;
     this.loaded = [];
+    this.evalAllowed = [];
   },
 };
 
@@ -37,8 +40,10 @@ function page(pageNumber: number) {
   };
 }
 
-export function getDocument(url: string) {
+export function getDocument(source: string | { url: string; isEvalSupported?: boolean }) {
+  const { url, isEvalSupported = true } = typeof source === 'string' ? { url: source } : source;
   pdfFile.loaded.push(url);
+  pdfFile.evalAllowed.push(isEvalSupported);
   const doc = { numPages: pdfFile.numPages, getPage: async (n: number) => page(n) };
   return {
     promise: pdfFile.broken

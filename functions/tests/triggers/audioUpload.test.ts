@@ -9,7 +9,8 @@ import { transcribeAudio } from '../../src/tasks/transcribeAudio.js';
 import { DEFAULT_BUCKET } from '../../src/shared/config.js';
 import { createUser, db, installFakes, openai, storage, tasks } from '../support/sdk.js';
 import { runObjectFinalized, runTask } from '../support/invoke.js';
-import { installTestClock } from '../support/clock.js';
+import { installTestClock, utcDate } from '../support/clock.js';
+import { MAX_AUDIO_ITEMS_PER_DAY } from '../../src/shared/rateLimits.js';
 import { makeWav } from '../support/media.js';
 
 vi.mock('firebase-admin/app', () => import('../support/sdk.js').then((m) => m.adminApp));
@@ -158,6 +159,60 @@ describe('processAudioUpload', () => {
 
     expect(db.data(itemPath())).toMatchObject({ status: 'error', error: 'queue unavailable' });
     expect(storage.file(DEFAULT_BUCKET, pendingPath('x.mp3'))).toBeUndefined();
+  });
+
+  test('an upload reusing an existing item’s id leaves that item and its file alone', async () => {
+    const existing = {
+      id: 'a1',
+      userId: admin.uid,
+      title: 'Lekcja',
+      status: 'ready',
+      storagePath: `audio/users/${admin.uid}/a1/lekcja.mp3`,
+    };
+    db.seed(itemPath(admin.uid), existing);
+    storage.seed(DEFAULT_BUCKET, existing.storagePath, { data: Buffer.from('lesson') });
+
+    await upload('notes.pdf', { uid: admin.uid, contentType: 'application/pdf' });
+    await upload('again.mp3', { uid: admin.uid });
+
+    expect(db.data(itemPath(admin.uid))).toEqual(existing);
+    expect(storage.file(DEFAULT_BUCKET, existing.storagePath)).toBeDefined();
+    expect(storage.file(DEFAULT_BUCKET, pendingPath('again.mp3', admin.uid))).toBeUndefined();
+    expect(tasks.enqueued).toEqual([]);
+  });
+
+  test.each(['pending', 'cards', 'a.b', '__id__'])(
+    'removes an upload under the invalid id %s without recording an item',
+    async (audioId) => {
+      const name = `audio/users/${learner.uid}/pending/${audioId}/x.mp3`;
+      storage.seed(DEFAULT_BUCKET, name, { data: Buffer.from('audio'), contentType: 'audio/mpeg' });
+      await runObjectFinalized(processAudioUpload, { name, bucket: DEFAULT_BUCKET, size: 5 });
+
+      expect(storage.file(DEFAULT_BUCKET, name)).toBeUndefined();
+      expect(db.writes).toEqual([]);
+      expect(tasks.enqueued).toEqual([]);
+    }
+  );
+
+  test('stops a learner after today’s audio allowance, even when each item is deleted', async () => {
+    db.seed(`userRateLimits/${learner.uid}`, {
+      audioItemsDate: utcDate(),
+      audioItemsUsed: MAX_AUDIO_ITEMS_PER_DAY,
+    });
+
+    await upload('x.mp3');
+    expectFailed(
+      `Daily audio limit reached. You can create ${MAX_AUDIO_ITEMS_PER_DAY} audio items a day; try again tomorrow.`,
+      'x.mp3'
+    );
+  });
+
+  test('counts each accepted upload against the learner’s day', async () => {
+    await upload('x.mp3');
+    expect(db.data(`userRateLimits/${learner.uid}`)).toEqual({
+      audioItemsDate: utcDate(),
+      audioItemsUsed: 1,
+    });
   });
 });
 

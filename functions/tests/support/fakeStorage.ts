@@ -59,6 +59,17 @@ class FakeBucket {
   file(path: string) {
     return new FakeFile(this.storage, this.name, path);
   }
+
+  /** Deletes every file whose path starts with `prefix`, as Cloud Storage's deleteFiles does. */
+  async deleteFiles({ prefix }: { prefix: string }) {
+    const bucketPrefix = `${this.name}/`;
+    for (const key of [...this.storage.files.keys()]) {
+      if (key.startsWith(bucketPrefix) && key.slice(bucketPrefix.length).startsWith(prefix)) {
+        this.storage.files.delete(key);
+        this.storage.deleted.push(key);
+      }
+    }
+  }
 }
 
 class FakeFile {

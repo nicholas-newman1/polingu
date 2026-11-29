@@ -11,7 +11,8 @@ import { getStorageUsage } from '../../src/callables/getStorageUsage.js';
 import { DEFAULT_BUCKET } from '../../src/shared/config.js';
 import { createUser, db, installFakes, storage, tasks } from '../support/sdk.js';
 import { call } from '../support/invoke.js';
-import { installTestClock } from '../support/clock.js';
+import { installTestClock, setUtcTime } from '../support/clock.js';
+import { MAX_AUDIO_ITEMS_PER_DAY } from '../../src/shared/rateLimits.js';
 
 vi.mock('firebase-admin/app', () => import('../support/sdk.js').then((m) => m.adminApp));
 vi.mock('firebase-admin/firestore', () =>
@@ -151,6 +152,32 @@ describe('createUserAudio', () => {
     await create({ title: 'T', text: 'Cześć' });
     expect(tasks.enqueued).toHaveLength(1);
   });
+
+  test('a learner who keeps deleting and recreating audio is stopped at today’s allowance', async () => {
+    for (let i = 0; i < MAX_AUDIO_ITEMS_PER_DAY; i++) {
+      const { id } = await create({ title: `T${i}`, text: 'Cześć' });
+      await call(deleteUserAudio, { audioId: id }, learner);
+    }
+
+    const error = await rejection(create({ title: 'One more', text: 'Cześć' }));
+    expect(error).toMatchObject({
+      code: 'resource-exhausted',
+      message: `Daily audio limit reached. You can create ${MAX_AUDIO_ITEMS_PER_DAY} audio items a day; try again tomorrow.`,
+    });
+    expect(items()).toEqual([]);
+    expect(tasks.enqueued).toHaveLength(MAX_AUDIO_ITEMS_PER_DAY);
+
+    setUtcTime(24, 0, 1);
+    await create({ title: 'Tomorrow', text: 'Cześć' });
+    expect(tasks.enqueued).toHaveLength(MAX_AUDIO_ITEMS_PER_DAY + 1);
+  });
+
+  test('admins have no daily audio allowance', async () => {
+    for (let i = 0; i <= MAX_AUDIO_ITEMS_PER_DAY; i++) {
+      await create({ title: `T${i}`, text: 'Cześć' }, admin);
+    }
+    expect(items(admin.uid)).toHaveLength(MAX_AUDIO_ITEMS_PER_DAY + 1);
+  });
 });
 
 describe('deleteUserAudio', () => {
@@ -183,8 +210,40 @@ describe('deleteUserAudio', () => {
     expect(db.data(itemPath)).toBeUndefined();
   });
 
-  test('rejects a request without an audio id', async () => {
-    const error = await rejection(call(deleteUserAudio, { audioId: '' }, learner));
+  test('also removes files left in the item’s folder, and only that folder', async () => {
+    const leftover = `audio/users/${learner.uid}/a1/audio.mp3`;
+    const otherItem = `audio/users/${learner.uid}/a10/lesson.mp3`;
+    db.seed(itemPath, { id: 'a1', userId: learner.uid, storagePath: '', status: 'error' });
+    storage.seed(DEFAULT_BUCKET, leftover, { data: Buffer.from('mp3') });
+    storage.seed(DEFAULT_BUCKET, otherItem, { data: Buffer.from('mp3') });
+
+    await call(deleteUserAudio, { audioId: 'a1' }, learner);
+    expect(storage.file(DEFAULT_BUCKET, leftover)).toBeUndefined();
+    expect(storage.file(DEFAULT_BUCKET, otherItem)).toBeDefined();
+  });
+
+  test('an item named like a shared folder only has its own file removed', async () => {
+    const cardAudio = `audio/users/${learner.uid}/cards/sentences/s1.mp3`;
+    const ownFile = `audio/users/${learner.uid}/cards/lesson.mp3`;
+    db.seed(`users/${learner.uid}/audioItems/cards`, {
+      id: 'cards',
+      userId: learner.uid,
+      storagePath: ownFile,
+    });
+    storage.seed(DEFAULT_BUCKET, cardAudio, { data: Buffer.from('mp3') });
+    storage.seed(DEFAULT_BUCKET, ownFile, { data: Buffer.from('mp3') });
+
+    await call(deleteUserAudio, { audioId: 'cards' }, learner);
+    expect(storage.file(DEFAULT_BUCKET, ownFile)).toBeUndefined();
+    expect(storage.file(DEFAULT_BUCKET, cardAudio)).toBeDefined();
+  });
+
+  test.each([
+    ['without an audio id', ''],
+    ['with an audio id that is a path', 'a1/x/y'],
+    ['with an audio id that is not text', 42],
+  ])('rejects a request %s', async (_case, audioId) => {
+    const error = await rejection(call(deleteUserAudio, { audioId } as never, learner));
     expect(error.code).toBe('invalid-argument');
   });
 
@@ -256,8 +315,24 @@ describe('deleteBook', () => {
     expect(db.data(bookPath)).toBeUndefined();
   });
 
-  test('rejects a request without a book id', async () => {
-    const error = await rejection(call(deleteBook, { bookId: '' }, learner));
+  test('also removes files left in the book’s folder, and only that folder', async () => {
+    const leftover = `books/users/${learner.uid}/b1/old.pdf`;
+    const otherBook = `books/users/${learner.uid}/b10/other.pdf`;
+    seedBook();
+    storage.seed(DEFAULT_BUCKET, leftover, { data: Buffer.from('%PDF') });
+    storage.seed(DEFAULT_BUCKET, otherBook, { data: Buffer.from('%PDF') });
+
+    await call(deleteBook, { bookId: 'b1' }, learner);
+    expect(storage.file(DEFAULT_BUCKET, leftover)).toBeUndefined();
+    expect(storage.file(DEFAULT_BUCKET, otherBook)).toBeDefined();
+  });
+
+  test.each([
+    ['without a book id', ''],
+    ['with a book id that is a path', 'b1/x/y'],
+    ['with a book id that is not text', 42],
+  ])('rejects a request %s', async (_case, bookId) => {
+    const error = await rejection(call(deleteBook, { bookId } as never, learner));
     expect(error.code).toBe('invalid-argument');
   });
 

@@ -1,12 +1,14 @@
 import { HttpsError } from 'firebase-functions/https';
 import { db } from './firebase.js';
 
-export type KillSwitchFlag = 'translate' | 'audio' | 'books';
+/** `ai` covers OpenAI calls that learners' own content triggers, outside the other three. */
+export type KillSwitchFlag = 'translate' | 'audio' | 'books' | 'ai';
 
 interface KillSwitchDoc {
   translateDisabled?: boolean;
   audioDisabled?: boolean;
   booksDisabled?: boolean;
+  aiDisabled?: boolean;
   reason?: string;
   updatedAt?: number;
 }
@@ -39,6 +41,8 @@ function isDisabled(doc: KillSwitchDoc, flag: KillSwitchFlag): boolean {
       return !!doc.audioDisabled;
     case 'books':
       return !!doc.booksDisabled;
+    case 'ai':
+      return !!doc.aiDisabled;
   }
 }
 

@@ -4,7 +4,8 @@
  * and `limit` queries, transactions and batches, and the FieldValue sentinels.
  *
  * Writes follow Firestore's semantics where the code relies on them: `update`
- * fails on a missing document, dotted keys in `update` address nested fields,
+ * fails on a missing document, `create` fails on an existing one, dotted keys in
+ * `update` address nested fields,
  * `FieldValue.delete()` removes a field, and transaction writes are discarded
  * when the transaction callback throws.
  */
@@ -69,7 +70,7 @@ export class FirestoreError extends Error {
   }
 }
 
-export type WriteOp = 'set' | 'update' | 'delete';
+export type WriteOp = 'set' | 'create' | 'update' | 'delete';
 
 export interface WriteRecord {
   op: WriteOp;
@@ -106,8 +107,8 @@ export class FakeFirestore {
   batch() {
     const pending: Array<() => void> = [];
     const batch = {
-      set: (ref: FakeDocRef, data: Data) => (
-        pending.push(() => this.commitSet(ref.path, data)),
+      set: (ref: FakeDocRef, data: Data, options?: { merge?: boolean }) => (
+        pending.push(() => this.commitSet(ref.path, data, options)),
         batch
       ),
       update: (ref: FakeDocRef, data: Data) => (
@@ -194,6 +195,15 @@ export class FakeFirestore {
     this.writes.push({ op: 'set', path, data: clone(data) });
   }
 
+  commitCreate(path: string, data: Data) {
+    this.checkFailure('create', path);
+    if (this.docs.has(path)) {
+      throw new FirestoreError(6, `ALREADY_EXISTS: Document already exists: ${path}`);
+    }
+    this.docs.set(path, withoutDeletes(data));
+    this.writes.push({ op: 'create', path, data: clone(data) });
+  }
+
   commitUpdate(path: string, data: Data) {
     this.checkFailure('update', path);
     const existing = this.docs.get(path);
@@ -250,6 +260,10 @@ export class FakeDocRef {
 
   async set(data: Data, options?: { merge?: boolean }) {
     this.store.commitSet(this.path, data, options);
+  }
+
+  async create(data: Data) {
+    this.store.commitCreate(this.path, data);
   }
 
   async update(data: Data) {
@@ -325,8 +339,13 @@ export class FakeTransaction {
     return target.get();
   }
 
-  set(ref: FakeDocRef, data: Data) {
-    this.pending.push(() => this.store.commitSet(ref.path, data));
+  set(ref: FakeDocRef, data: Data, options?: { merge?: boolean }) {
+    this.pending.push(() => this.store.commitSet(ref.path, data, options));
+    return this;
+  }
+
+  create(ref: FakeDocRef, data: Data) {
+    this.pending.push(() => this.store.commitCreate(ref.path, data));
     return this;
   }
 

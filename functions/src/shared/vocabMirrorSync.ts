@@ -28,6 +28,11 @@ interface MirrorSentencesTarget {
   logPrefix: string;
   /** Fields added to newly created mirror sentences. */
   createFields: () => Record<string, unknown>;
+  /**
+   * Decides whether an example's Polish may be sent to the model for a level. Without
+   * it every example may. When it refuses, the example is treated as unlevelled.
+   */
+  allowAssessment?: (polish: string) => Promise<boolean>;
 }
 
 async function deleteMirror(target: MirrorSentencesTarget, exampleId: string): Promise<void> {
@@ -39,9 +44,14 @@ async function deleteMirror(target: MirrorSentencesTarget, exampleId: string): P
   }
 }
 
-async function assessLevel(polish: string): Promise<CEFRLevel | null> {
+async function assessLevel(
+  target: MirrorSentencesTarget,
+  polish: string
+): Promise<CEFRLevel | null> {
   const apiKey = openaiApiKey.value();
-  return apiKey ? assessSentenceCEFR(polish, apiKey) : null;
+  if (!apiKey) return null;
+  if (target.allowAssessment && !(await target.allowAssessment(polish))) return null;
+  return assessSentenceCEFR(polish, apiKey);
 }
 
 async function createMirror(
@@ -50,7 +60,7 @@ async function createMirror(
   exampleId: string,
   fields: { polish: string; english: string }
 ): Promise<void> {
-  const level = await assessLevel(fields.polish);
+  const level = await assessLevel(target, fields.polish);
   if (!level) {
     console.warn(`${target.logPrefix} example ${exampleId} - skipping mirror sentence creation`);
     return;
@@ -97,7 +107,7 @@ async function upsertMirror(
 
   const updates: Record<string, unknown> = { polish, english };
   if (beforePolish !== polish) {
-    const level = await assessLevel(polish);
+    const level = await assessLevel(target, polish);
     if (level) updates.level = level;
   }
   try {

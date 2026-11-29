@@ -2,6 +2,7 @@ import { onCall, HttpsError } from 'firebase-functions/https';
 import { DEFAULT_BUCKET } from '../shared/config.js';
 import { db, storage } from '../shared/firebase.js';
 import { BookMetadata } from '../shared/books.js';
+import { deleteItemFiles } from '../shared/pendingUpload.js';
 
 interface DeleteBookRequest {
   bookId: string;
@@ -16,7 +17,7 @@ export const deleteBook = onCall<DeleteBookRequest, Promise<{ success: boolean }
     const userId = request.auth.uid;
     const { bookId } = request.data;
 
-    if (!bookId) {
+    if (!bookId || typeof bookId !== 'string' || bookId.includes('/')) {
       throw new HttpsError('invalid-argument', 'Book ID required.');
     }
 
@@ -33,14 +34,12 @@ export const deleteBook = onCall<DeleteBookRequest, Promise<{ success: boolean }
       throw new HttpsError('permission-denied', 'Not your book.');
     }
 
-    if (book.storagePath) {
-      try {
-        const bucket = storage.bucket(DEFAULT_BUCKET);
-        await bucket.file(book.storagePath).delete();
-      } catch {
-        // File might not exist
-      }
-    }
+    await deleteItemFiles(
+      storage.bucket(DEFAULT_BUCKET),
+      `books/users/${userId}`,
+      bookId,
+      book.storagePath
+    );
 
     const batch = db.batch();
 

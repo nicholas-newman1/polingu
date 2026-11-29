@@ -77,12 +77,10 @@ describe('processUserTextAudio', () => {
     });
   });
 
-  test('refuses learners while audio is disabled, without spending on TTS', async () => {
+  test('refuses learners while audio is disabled, without spending on TTS or retrying', async () => {
     db.seed('config/killSwitch', { audioDisabled: true });
 
-    await expect(runTask(processUserTextAudio, queued())).rejects.toThrow(
-      'Audio processing is temporarily unavailable.'
-    );
+    await expect(runTask(processUserTextAudio, queued())).resolves.toBeUndefined();
     expect(tts.requests).toHaveLength(0);
     expect(db.data(itemPath())).toMatchObject({
       status: 'error',
@@ -98,19 +96,75 @@ describe('processUserTextAudio', () => {
     expect(db.data(itemPath(admin.uid))?.status).toBe('ready');
   });
 
-  test('a transcription failure marks the item failed, removes the audio and rethrows', async () => {
+  test('a failure rethrows so the task is retried, keeping the item processing', async () => {
     openai.transcription = new Error('Whisper 500');
 
     await expect(runTask(processUserTextAudio, queued())).rejects.toThrow('Whisper 500');
+    expect(db.data(itemPath())?.status).toBe('processing');
+  });
+
+  test('a transcription failure on the last attempt marks the item failed and removes the audio', async () => {
+    openai.transcription = new Error('Whisper 500');
+
+    await expect(runTask(processUserTextAudio, queued(), { retryCount: 1 })).rejects.toThrow(
+      'Whisper 500'
+    );
     expect(db.data(itemPath())).toMatchObject({ status: 'error', error: 'Whisper 500' });
     expect(storage.file(DEFAULT_BUCKET, audioPath())).toBeUndefined();
   });
 
-  test('a TTS failure marks the item failed', async () => {
+  test('a TTS failure on the last attempt marks the item failed', async () => {
     tts.respond = () => null;
 
-    await expect(runTask(processUserTextAudio, queued())).rejects.toThrow('TTS produced no audio.');
+    await expect(runTask(processUserTextAudio, queued(), { retryCount: 1 })).rejects.toThrow(
+      'TTS produced no audio.'
+    );
     expect(db.data(itemPath())).toMatchObject({ status: 'error', error: 'TTS produced no audio.' });
+  });
+
+  test('does nothing for an item the learner deleted before it ran', async () => {
+    const task = queued();
+    db.docs.delete(itemPath());
+
+    await expect(runTask(processUserTextAudio, task)).resolves.toBeUndefined();
+    expect(tts.requests).toHaveLength(0);
+    expect(openai.transcriptionRequests).toHaveLength(0);
+  });
+
+  test.each(['ready', 'error'])(
+    'a repeated delivery for an item that is already %s spends nothing',
+    async (status) => {
+      const task = queued();
+      db.seed(itemPath(), { id: 'a1', userId: learner.uid, title: 'Ala', status });
+
+      await runTask(processUserTextAudio, task);
+      expect(tts.requests).toHaveLength(0);
+      expect(db.data(itemPath())?.status).toBe(status);
+    }
+  );
+
+  test('an item deleted while generating is not recreated, and its audio is removed', async () => {
+    openai.transcription = transcription;
+    tts.respond = (text) => {
+      db.docs.delete(itemPath());
+      return Buffer.from(`mp3(${text})`);
+    };
+
+    await expect(runTask(processUserTextAudio, queued())).resolves.toBeUndefined();
+    expect(db.data(itemPath())).toBeUndefined();
+    expect(storage.file(DEFAULT_BUCKET, audioPath())).toBeUndefined();
+  });
+
+  test('a failure after the learner deleted the item is not retried', async () => {
+    openai.transcription = new Error('Whisper 500');
+    tts.respond = (text) => {
+      db.docs.delete(itemPath());
+      return Buffer.from(`mp3(${text})`);
+    };
+
+    await expect(runTask(processUserTextAudio, queued())).resolves.toBeUndefined();
+    expect(db.data(itemPath())).toBeUndefined();
+    expect(storage.file(DEFAULT_BUCKET, audioPath())).toBeUndefined();
   });
 
   test('a retry after a transient failure succeeds, since the text travels with the task', async () => {

@@ -90,6 +90,11 @@ describe('input validation', () => {
       'Target language must be EN or PL.',
     ],
     [
+      'a context that is not text',
+      { text: 'kot', targetLang: 'EN', context: ['Mam kota.'] },
+      'Context must be text.',
+    ],
+    [
       'context over 1000 characters',
       { text: 'kot', targetLang: 'EN', context: 'x'.repeat(1001) },
       'Context too long.',
@@ -284,6 +289,70 @@ describe('caching word translations on built-in cards', () => {
     );
     expect(result.translatedText).toBe('the cat');
     expect(db.data('declensionCards/404')).toBeUndefined();
+  });
+
+  test('caches a word looked up with its card’s own text as context, as the app sends it', async () => {
+    db.seed('sentences/s1', { polish: 'Kot leży na stole.' });
+    deeplReturns('lies');
+
+    await call(
+      translate,
+      { text: 'leży', targetLang: 'EN', sentenceId: 's1', context: 'Kot leży na stole. ' },
+      learner
+    );
+    expect(db.data('sentences/s1')?.translations).toEqual({ leży: 'lies' });
+  });
+
+  test('does not cache a lookup sent with some other context', async () => {
+    db.seed('sentences/s1', { polish: 'Kot leży na stole.' });
+
+    const result = await call(
+      translate,
+      {
+        text: 'kot',
+        targetLang: 'EN',
+        sentenceId: 's1',
+        context: 'Here "kot" is slang for a fool.',
+      },
+      learner
+    );
+    expect(result.translatedText).toBe('the cat');
+    expect(deeplRequests[0].body.context).toBe('Here "kot" is slang for a fool.');
+    expect(db.data('sentences/s1')).toEqual({ polish: 'Kot leży na stole.' });
+  });
+
+  test.each([
+    ['another script', 'kot Это ложь'],
+    ['look-alike letters', 'kот'],
+    ['an invisible character', 'kot\u200b'],
+    ['letters Polish does not use', 'kot café'],
+  ])('does not cache text with %s, which the cache key would drop', async (_case, text) => {
+    db.seed('sentences/s1', { polish: 'Kot leży na stole.' });
+
+    await call(translate, { text, targetLang: 'EN', sentenceId: 's1' }, learner);
+    expect(db.data('sentences/s1')).toEqual({ polish: 'Kot leży na stole.' });
+  });
+
+  test('does not replace a translation that is already cached', async () => {
+    db.seed('declensionCards/7', { back: 'Widzę kota.', translations: { kota: 'cat' } });
+    deeplReturns('the female cat');
+
+    await call(translate, { text: 'kota', targetLang: 'EN', declensionCardId: 7 }, learner);
+    expect(db.data('declensionCards/7')?.translations).toEqual({ kota: 'cat' });
+  });
+
+  test.each([
+    ['a sentence id that is a path', { sentenceId: 's1/notes/n1' }],
+    ['a negative card id', { declensionCardId: -7 }],
+    ['a fractional card id', { declensionCardId: 7.5 }],
+  ])('ignores %s', async (_case, ids) => {
+    db.seed('sentences/s1/notes/n1', { polish: 'kot' });
+    db.seed('declensionCards/-7', { back: 'kot' });
+    db.seed('declensionCards/7.5', { back: 'kot' });
+
+    const result = await call(translate, { text: 'kot', targetLang: 'EN', ...ids }, learner);
+    expect(result.translatedText).toBe('the cat');
+    expect(db.writes.filter((w) => w.op === 'update')).toEqual([]);
   });
 
   test('ignores a card id of the wrong type', async () => {

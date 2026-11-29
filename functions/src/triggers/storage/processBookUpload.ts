@@ -1,6 +1,10 @@
 import { onObjectFinalized } from 'firebase-functions/storage';
 import { DEFAULT_BUCKET } from '../../shared/config.js';
-import { parsePendingUpload } from '../../shared/pendingUpload.js';
+import {
+  isValidItemId,
+  parsePendingUpload,
+  recordFailedUpload,
+} from '../../shared/pendingUpload.js';
 import { db, storage } from '../../shared/firebase.js';
 import { isKilled } from '../../shared/killSwitch.js';
 import { isAdmin } from '../../shared/auth.js';
@@ -61,6 +65,11 @@ async function saveWithinQuota(
   bookData: BookMetadata
 ) {
   await db.runTransaction(async (tx) => {
+    // The id comes from the client: replacing a ready book would orphan its file outside
+    // the quota.
+    if ((await tx.get(bookRef)).exists) {
+      throw new Error('This book already exists.');
+    }
     const booksSnap = await tx.get(
       db.collection('users').doc(userId).collection('books').where('status', '==', 'ready')
     );
@@ -87,7 +96,23 @@ export const processBookUpload = onObjectFinalized(
     if (!upload) return;
 
     const { filePath, userId, itemId: bookId, fileName, contentType, fileSize } = upload;
+    const removeUpload = async () => {
+      try {
+        await storage.bucket(event.data.bucket).file(filePath).delete();
+      } catch {
+        // Ignore deletion errors
+      }
+    };
+
+    // The app names uploads with random ids; anything else gets no book to report on.
+    if (!isValidItemId(bookId)) {
+      console.warn(`Removing book upload with invalid id: ${filePath}`);
+      await removeUpload();
+      return;
+    }
+
     const bookRef = db.collection('users').doc(userId).collection('books').doc(bookId);
+    let saved = false;
 
     try {
       // The extension is matched in any case, as the upload form and storage.rules do.
@@ -131,6 +156,7 @@ export const processBookUpload = onObjectFinalized(
         : buildTextBook(base, provided, buffer);
 
       await saveWithinQuota(userId, bookRef, bookData);
+      saved = true;
 
       await file.move(finalPath);
 
@@ -151,7 +177,7 @@ export const processBookUpload = onObjectFinalized(
       const errorMessage = error instanceof Error ? error.message : 'Processing failed';
       console.error(`Failed to process book ${bookId}:`, error);
 
-      await bookRef.set({
+      const failed = {
         id: bookId,
         userId,
         fileName,
@@ -159,14 +185,12 @@ export const processBookUpload = onObjectFinalized(
         status: 'error',
         error: errorMessage,
         uploadedAt: Date.now(),
-      });
+      };
+      // Only the book this upload saved may be replaced; any other one stays as it is.
+      if (saved) await bookRef.set(failed);
+      else await recordFailedUpload(bookRef, failed);
 
-      try {
-        const bucket = storage.bucket(event.data.bucket);
-        await bucket.file(filePath).delete();
-      } catch {
-        // Ignore deletion errors
-      }
+      await removeUpload();
     }
   }
 );

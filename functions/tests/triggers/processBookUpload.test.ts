@@ -261,6 +261,52 @@ describe('rejected uploads', () => {
   });
 });
 
+describe('client-chosen book ids', () => {
+  const ready = {
+    id: 'b1',
+    userId: reader.uid,
+    title: 'Pan Tadeusz',
+    fileName: 'pan-tadeusz.pdf',
+    fileSize: 40 * MB,
+    fileType: 'pdf',
+    storagePath: `books/users/${reader.uid}/b1/pan-tadeusz.pdf`,
+    uploadedAt: 1,
+    status: 'ready',
+  };
+
+  test.each([
+    ['a file that fails processing', 'broken.txt', Buffer.from([0xff, 0xfe, 0x00])],
+    ['another valid book', 'other.pdf', null],
+  ])(
+    'an upload of %s under a ready book’s id keeps that book and its file',
+    async (_case, fileName, data) => {
+      db.seed(bookPath(), ready);
+      storage.seed(DEFAULT_BUCKET, ready.storagePath, { data: Buffer.from('book') });
+
+      await upload(fileName, data ?? (await pdf()), { contentType: undefined });
+
+      expect(db.data(bookPath())).toEqual(ready);
+      expect(storage.file(DEFAULT_BUCKET, ready.storagePath)).toBeDefined();
+      expect(storage.file(DEFAULT_BUCKET, pendingPath(fileName))).toBeUndefined();
+      expect(
+        storage.file(DEFAULT_BUCKET, `books/users/${reader.uid}/b1/${fileName}`)
+      ).toBeUndefined();
+    }
+  );
+
+  test.each(['pending', 'a.b'])(
+    'an upload under the invalid id %s is removed without recording a book',
+    async (bookId) => {
+      const name = pendingPath('book.pdf', reader.uid, bookId);
+      storage.seed(DEFAULT_BUCKET, name, { data: await pdf() });
+      await runObjectFinalized(processBookUpload, { name, bucket: DEFAULT_BUCKET, size: 10 });
+
+      expect(storage.file(DEFAULT_BUCKET, name)).toBeUndefined();
+      expect(db.writes).toEqual([]);
+    }
+  );
+});
+
 describe('kill switch', () => {
   test('book uploads from readers are refused while books are disabled', async () => {
     db.seed('config/killSwitch', { booksDisabled: true });

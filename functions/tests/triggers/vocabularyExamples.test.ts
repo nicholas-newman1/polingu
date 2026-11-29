@@ -9,18 +9,22 @@ import { onCustomVocabularyExamplesWrite } from '../../src/triggers/firestore/on
 import { onSentenceVocabLinkWrite } from '../../src/triggers/firestore/onSentenceVocabLinkWrite.js';
 import { onCustomSentenceVocabLinkWrite } from '../../src/triggers/firestore/onCustomSentenceVocabLinkWrite.js';
 import { customMirrorSentenceIdFor, mirrorSentenceIdFor } from '../../src/shared/vocabMirror.js';
+import { MAX_AI_ASSESSMENTS_PER_DAY } from '../../src/shared/rateLimits.js';
 import { FieldValue } from '../support/fakeFirestore.js';
-import { db, installFakes, openai } from '../support/sdk.js';
+import { createUser, db, installFakes, openai } from '../support/sdk.js';
 import { runDocumentWrite } from '../support/invoke.js';
+import { installTestClock, setUtcTime } from '../support/clock.js';
 
 vi.mock('firebase-admin/app', () => import('../support/sdk.js').then((m) => m.adminApp));
 vi.mock('firebase-admin/firestore', () =>
   import('../support/sdk.js').then((m) => m.adminFirestore)
 );
 vi.mock('firebase-admin/storage', () => import('../support/sdk.js').then((m) => m.adminStorage));
+vi.mock('firebase-admin/auth', () => import('../support/sdk.js').then((m) => m.adminAuth));
 vi.mock('openai', () => import('../support/sdk.js').then((m) => m.openaiModule));
 
 installFakes();
+installTestClock();
 
 type Example = { id?: string; polish?: string; english?: string };
 
@@ -230,8 +234,6 @@ describe('onCustomVocabularyExamplesWrite', () => {
     `users/u1/customSentences/${customMirrorSentenceIdFor('w1', exampleId)}`;
 
   test('creates the mirror in the owner’s custom sentences, marked custom', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(1_800_000_000_000);
     cefrAlways('A1');
 
     await runDocumentWrite(
@@ -245,7 +247,7 @@ describe('onCustomVocabularyExamplesWrite', () => {
     expect(db.data(customMirror('e1'))).toEqual({
       id: 'custom_vocab-w1-e1',
       isCustom: true,
-      createdAt: 1_800_000_000_000,
+      createdAt: Date.now(),
       polish: 'Mam kota.',
       english: 'I have a cat.',
       level: 'A1',
@@ -270,6 +272,91 @@ describe('onCustomVocabularyExamplesWrite', () => {
     );
     expect(db.data(customMirror('e1'))).toBeUndefined();
     expect(db.childPaths('users/u2/customSentences')).toHaveLength(1);
+  });
+
+  describe('limits on levelling a learner’s examples', () => {
+    createUser('admin-1', { admin: true });
+
+    const examples = (count: number, polish = (i: number) => `Mam ${i} kotów.`) =>
+      Array.from({ length: count }, (_, i) => ({
+        id: `e${i}`,
+        polish: polish(i),
+        english: `I have ${i} cats.`,
+      }));
+
+    function writeCustom(after: Example[], uid = 'u1', before: Example[] = []) {
+      return runDocumentWrite(
+        onCustomVocabularyExamplesWrite,
+        CUSTOM_VOCAB_PATTERN,
+        `users/${uid}/customVocabulary/w1`,
+        vocab(before),
+        vocab(after)
+      );
+    }
+
+    test('stops calling the model once the learner’s daily allowance is used', async () => {
+      cefrAlways('A1');
+      await writeCustom(examples(MAX_AI_ASSESSMENTS_PER_DAY + 5));
+
+      expect(openai.chatRequests).toHaveLength(MAX_AI_ASSESSMENTS_PER_DAY);
+      expect(db.childPaths('users/u1/customSentences')).toHaveLength(MAX_AI_ASSESSMENTS_PER_DAY);
+      expect(db.data('userRateLimits/u1')).toMatchObject({
+        aiAssessmentsUsed: MAX_AI_ASSESSMENTS_PER_DAY,
+      });
+    });
+
+    test('the allowance is per learner and resets the next UTC day', async () => {
+      cefrAlways('A1');
+      await writeCustom(examples(MAX_AI_ASSESSMENTS_PER_DAY));
+      await writeCustom([kot], 'u2');
+      expect(openai.chatRequests).toHaveLength(MAX_AI_ASSESSMENTS_PER_DAY + 1);
+
+      setUtcTime(24, 0, 1);
+      await writeCustom([pies], 'u1', examples(MAX_AI_ASSESSMENTS_PER_DAY));
+      expect(openai.chatRequests).toHaveLength(MAX_AI_ASSESSMENTS_PER_DAY + 2);
+    });
+
+    test('keeps a translation budget stored in the same doc', async () => {
+      db.seed('userRateLimits/u1', { dailyCharsUsed: 40, dailyCharsDate: '2026-03-01' });
+      cefrAlways('A1');
+      await writeCustom([kot]);
+      expect(db.data('userRateLimits/u1')).toMatchObject({
+        dailyCharsUsed: 40,
+        dailyCharsDate: '2026-03-01',
+        aiAssessmentsUsed: 1,
+      });
+    });
+
+    test('does not send an example longer than a sentence to the model', async () => {
+      cefrAlways('A1');
+      await writeCustom(examples(1, () => 'ś'.repeat(501)));
+      expect(openai.chatRequests).toHaveLength(0);
+      expect(db.childPaths('users/u1/customSentences')).toEqual([]);
+    });
+
+    test('does not call the model while AI is switched off', async () => {
+      db.seed('config/killSwitch', { aiDisabled: true });
+      cefrAlways('A1');
+      await writeCustom([kot]);
+      expect(openai.chatRequests).toHaveLength(0);
+    });
+
+    test('admins are not limited', async () => {
+      db.seed('config/killSwitch', { aiDisabled: true });
+      cefrAlways('A1');
+      await writeCustom(
+        examples(MAX_AI_ASSESSMENTS_PER_DAY + 1, () => 'ś'.repeat(501)),
+        'admin-1'
+      );
+      expect(openai.chatRequests).toHaveLength(MAX_AI_ASSESSMENTS_PER_DAY + 1);
+      expect(db.data('userRateLimits/admin-1')).toBeUndefined();
+    });
+
+    test('built-in vocabulary, which only admins can write, is not limited', async () => {
+      cefrAlways('A1');
+      await writeVocab([], examples(MAX_AI_ASSESSMENTS_PER_DAY + 1));
+      expect(openai.chatRequests).toHaveLength(MAX_AI_ASSESSMENTS_PER_DAY + 1);
+    });
   });
 });
 

@@ -112,6 +112,18 @@ describe('reserveUserAudioSlot', () => {
     expect(db.data('users/u1/audioItems/a1')).toBeDefined();
   });
 
+  test.each([
+    ['a learner', false],
+    ['an admin', true],
+  ])('%s cannot replace an item that already has the id', async (_case, isAdmin) => {
+    db.seed('users/u1/audioItems/a1', { ...item('a1'), status: 'ready', title: 'Kept' });
+
+    await expect(
+      reserveUserAudioSlot('u1', ref('a1') as never, item('a1'), isAdmin)
+    ).rejects.toThrow('This audio item already exists.');
+    expect(db.data('users/u1/audioItems/a1')?.title).toBe('Kept');
+  });
+
   test('admins can keep any number of audio items', async () => {
     db.seed('users/u1/audioItems/one', item('one'));
     db.seed('users/u1/audioItems/two', item('two'));

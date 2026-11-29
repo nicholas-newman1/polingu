@@ -1,7 +1,11 @@
 import { onObjectFinalized } from 'firebase-functions/storage';
 import { getFunctions } from 'firebase-admin/functions';
 import { DEFAULT_BUCKET } from '../../shared/config.js';
-import { parsePendingUpload } from '../../shared/pendingUpload.js';
+import {
+  isValidItemId,
+  parsePendingUpload,
+  recordFailedUpload,
+} from '../../shared/pendingUpload.js';
 import { db, storage } from '../../shared/firebase.js';
 import { isKilled } from '../../shared/killSwitch.js';
 import { isAdmin } from '../../shared/auth.js';
@@ -24,7 +28,23 @@ export const processAudioUpload = onObjectFinalized(
     if (!upload) return;
 
     const { filePath, userId, itemId: audioId, fileName, contentType, fileSize } = upload;
+    const removeUpload = async () => {
+      try {
+        await storage.bucket(event.data.bucket).file(filePath).delete();
+      } catch {
+        // Ignore cleanup errors
+      }
+    };
+
+    // The app names uploads with random ids; anything else gets no item to report on.
+    if (!isValidItemId(audioId)) {
+      console.warn(`Removing audio upload with invalid id: ${filePath}`);
+      await removeUpload();
+      return;
+    }
+
     const audioRef = db.collection('users').doc(userId).collection('audioItems').doc(audioId);
+    let reserved = false;
 
     try {
       if (!isAcceptedAudio(contentType, fileName)) {
@@ -60,6 +80,7 @@ export const processAudioUpload = onObjectFinalized(
         },
         userIsAdmin
       );
+      reserved = true;
 
       const queue = getFunctions().taskQueue(TRANSCRIBE_AUDIO_QUEUE);
       await queue.enqueue(
@@ -72,26 +93,25 @@ export const processAudioUpload = onObjectFinalized(
       const errorMessage = error instanceof Error ? error.message : 'Processing failed';
       console.error(`Failed to process audio upload ${audioId}:`, error);
 
-      await audioRef.set({
-        id: audioId,
-        userId,
-        title: fileName.replace(/\.[^.]+$/, ''),
-        fileName,
-        duration: 0,
-        fileSize,
-        storagePath: '',
-        status: 'error',
-        error: errorMessage,
-        transcript: [],
-        createdAt: Date.now(),
-      } satisfies AudioItemData);
-
-      try {
-        const bucket = storage.bucket(event.data.bucket);
-        await bucket.file(filePath).delete();
-      } catch {
-        // Ignore cleanup errors
+      if (reserved) {
+        await audioRef.update({ status: 'error', error: errorMessage });
+      } else {
+        await recordFailedUpload(audioRef, {
+          id: audioId,
+          userId,
+          title: fileName.replace(/\.[^.]+$/, ''),
+          fileName,
+          duration: 0,
+          fileSize,
+          storagePath: '',
+          status: 'error',
+          error: errorMessage,
+          transcript: [],
+          createdAt: Date.now(),
+        } satisfies AudioItemData);
       }
+
+      await removeUpload();
     }
   }
 );
