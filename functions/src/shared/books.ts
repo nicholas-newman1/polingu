@@ -4,15 +4,7 @@ export const MAX_FILE_SIZE_BOOKS = 50 * 1024 * 1024;
 export const MAX_USER_STORAGE = 1024 * 1024 * 1024;
 
 export type BookColor =
-  | 'red'
-  | 'orange'
-  | 'amber'
-  | 'green'
-  | 'teal'
-  | 'blue'
-  | 'indigo'
-  | 'purple'
-  | 'pink';
+  'red' | 'orange' | 'amber' | 'green' | 'teal' | 'blue' | 'indigo' | 'purple' | 'pink';
 
 const BOOK_COLORS: BookColor[] = [
   'red',

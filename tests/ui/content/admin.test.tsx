@@ -19,15 +19,18 @@ vi.mock('firebase/auth', () => import('./support/auth'));
 
 setupUiTests();
 
-const sizes = ['offsetHeight', 'offsetWidth'] as const;
+const sizes = ['offsetHeight', 'offsetWidth', 'clientHeight', 'clientWidth'] as const;
 const originalSizes = sizes.map((key) =>
   Object.getOwnPropertyDescriptor(HTMLElement.prototype, key)
 );
 
 beforeEach(() => {
   // The admin lists are virtualised: give their scroll boxes a size so rows render.
-  Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, value: 500 });
-  Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, value: 800 });
+  // The virtualiser reads the scroll box's client size and each row's offset size.
+  sizes.forEach((key) => {
+    const value = key.endsWith('Height') ? 500 : 800;
+    Object.defineProperty(HTMLElement.prototype, key, { configurable: true, value });
+  });
 });
 
 afterEach(() => {

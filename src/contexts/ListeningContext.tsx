@@ -46,9 +46,7 @@ interface ListeningContextType {
 const ListeningContext = createContext<ListeningContextType | null>(null);
 
 type AfterEnded =
-  | { type: 'finish' }
-  | { type: 'repeat'; gapMs: number }
-  | { type: 'advance'; gapMs: number };
+  { type: 'finish' } | { type: 'repeat'; gapMs: number } | { type: 'advance'; gapMs: number };
 
 /** Learned and unfamiliar cards each have their own repetitions and gaps. */
 function playbackGroupFor(item: ListeningQueueItem, settings: ListeningSettings) {

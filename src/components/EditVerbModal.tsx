@@ -253,8 +253,7 @@ export function EditVerbModal({
 
             {activeTenses.map((tense) => {
               const tenseForms = editConjugations[tense] as
-                | Record<string, ConjugationForm>
-                | undefined;
+                Record<string, ConjugationForm> | undefined;
               if (!tenseForms) return null;
               const formKeys = TENSE_FORM_KEYS[tense];
 

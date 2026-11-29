@@ -58,11 +58,7 @@ export interface AllProgressStats {
 
 /** The five review decks, each with its overall stats in AllProgressStats. */
 export type ReviewDeckName =
-  | 'declension'
-  | 'vocabulary'
-  | 'sentences'
-  | 'conjugation'
-  | 'aspectPairs';
+  'declension' | 'vocabulary' | 'sentences' | 'conjugation' | 'aspectPairs';
 
 interface FlaggedCard {
   fsrsCard: FSRSCard;

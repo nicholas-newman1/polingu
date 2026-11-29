@@ -3,13 +3,7 @@ import type { CustomItemBase } from './types/customItems';
 import type { CardAudioFields } from './types/audio';
 
 export type Case =
-  | 'Nominative'
-  | 'Genitive'
-  | 'Dative'
-  | 'Accusative'
-  | 'Instrumental'
-  | 'Locative'
-  | 'Vocative';
+  'Nominative' | 'Genitive' | 'Dative' | 'Accusative' | 'Instrumental' | 'Locative' | 'Vocative';
 
 export type Gender = 'Masculine' | 'Feminine' | 'Neuter' | 'Pronoun';
 

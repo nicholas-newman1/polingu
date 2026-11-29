@@ -1,13 +1,5 @@
 export type BookColor =
-  | 'red'
-  | 'orange'
-  | 'amber'
-  | 'green'
-  | 'teal'
-  | 'blue'
-  | 'indigo'
-  | 'purple'
-  | 'pink';
+  'red' | 'orange' | 'amber' | 'green' | 'teal' | 'blue' | 'indigo' | 'purple' | 'pink';
 
 export const BOOK_COLORS: Record<BookColor, { main: string; light: string }> = {
   red: { main: '#c23a22', light: '#d45a42' },

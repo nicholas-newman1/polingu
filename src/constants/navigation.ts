@@ -119,8 +119,7 @@ const EXTRA_NAV_ITEMS: ExtraNavItem[] = [
 ];
 
 export type DashboardNavItem =
-  | (FeatureNavItem & { kind: 'feature' })
-  | (ExtraNavItem & { kind: 'extra' });
+  (FeatureNavItem & { kind: 'feature' }) | (ExtraNavItem & { kind: 'extra' });
 
 const ALL_DASHBOARD_NAV_ITEMS: DashboardNavItem[] = [
   ...FEATURE_NAV_ITEMS.map((item) => ({ ...item, kind: 'feature' as const })),
