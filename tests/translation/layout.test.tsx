@@ -56,7 +56,7 @@ function layOut(wordTop: number) {
 
 async function tapKotAt(wordTop: number) {
   layOut(wordTop);
-  renderInApp(<p>{renderTappableText('Kot', { sentenceContext: 'Kot' })}</p>);
+  renderInApp(<div>{renderTappableText('Kot', { sentenceContext: 'Kot' })}</div>);
   tap(screen.getByText('Kot', { selector: '[data-word-index]' }));
   await settle();
   await settle();

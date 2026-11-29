@@ -56,13 +56,13 @@ function renderSentence(
   { text = SENTENCE, isAdmin = false, vocabulary = true, highlight }: Setup = {}
 ) {
   return renderInApp(
-    <p>
+    <div>
       {renderTappableText(
         text,
         { sentenceContext: text, sentenceId: 's-1', ...options },
         highlight
       )}
-    </p>,
+    </div>,
     { isAdmin, vocabulary }
   );
 }

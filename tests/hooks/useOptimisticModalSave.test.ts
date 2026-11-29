@@ -36,22 +36,28 @@ describe('useOptimisticModalSave', () => {
   });
 
   test('a save that fails after the modal closed is reported in a snackbar', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
     const pending = deferred();
     const h = renderSave(() => pending.promise);
     h.save('kot');
     expect(h.onClose).toHaveBeenCalledTimes(1);
 
-    await act(async () => pending.reject(new Error('offline')));
+    const error = new Error('offline');
+    await act(async () => pending.reject(error));
     expect(h.showSnackbar).toHaveBeenCalledExactlyOnceWith(SAVE_FAILED, 'error');
+    expect(consoleError).toHaveBeenCalledExactlyOnceWith('Firebase save error:', error);
   });
 
   test('a save that throws straight away is reported and keeps the modal open', () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const error = new Error('bad input');
     const h = renderSave(() => {
-      throw new Error('bad input');
+      throw error;
     });
     h.save('kot');
     expect(h.showSnackbar).toHaveBeenCalledExactlyOnceWith(SAVE_FAILED, 'error');
     expect(h.onClose).not.toHaveBeenCalled();
+    expect(consoleError).toHaveBeenCalledExactlyOnceWith('Firebase save error:', error);
   });
 
   test('a synchronous save closes the modal and reports nothing', async () => {

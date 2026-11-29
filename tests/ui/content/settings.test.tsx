@@ -186,6 +186,7 @@ describe('Offline audio', () => {
   });
 
   test('files that fail to download are counted while the download runs and left out', async () => {
+    const consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     seedContentWithAudio();
     audioCaches.failing.add('https://audio.test/v1.mp3');
     // Hold the last file so the progress can be read mid-download.
@@ -221,6 +222,10 @@ describe('Offline audio', () => {
     act(() => releaseLast());
     expect(await screen.findByText('4 files cached')).toBeInTheDocument();
     expect(screen.queryByText(/failed to download/)).toBeNull();
+    expect(consoleWarn).toHaveBeenCalledExactlyOnceWith(
+      'Failed to cache audio: https://audio.test/v1.mp3',
+      expect.any(Error)
+    );
   });
 
   test('clearing the cache removes the downloaded audio', async () => {

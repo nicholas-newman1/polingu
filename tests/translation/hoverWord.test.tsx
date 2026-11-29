@@ -35,7 +35,7 @@ afterEach(() => {
 type Options = Parameters<typeof renderTappableText>[1];
 
 const sentence = (text: string, options: Partial<Options> = {}) => (
-  <p>{renderTappableText(text, { sentenceContext: text, sentenceId: 's-1', ...options })}</p>
+  <div>{renderTappableText(text, { sentenceContext: text, sentenceId: 's-1', ...options })}</div>
 );
 
 const word = (text: string) => screen.getByText(text, { selector: '[data-word-index]' });

@@ -55,9 +55,9 @@ function renderSentence(
   app: { vocabulary?: boolean; sentences?: boolean } = {}
 ) {
   return renderInApp(
-    <p>
+    <div>
       {renderTappableText(SENTENCE, { sentenceContext: SENTENCE, sentenceId: 's-9', ...options })}
-    </p>,
+    </div>,
     app
   );
 }

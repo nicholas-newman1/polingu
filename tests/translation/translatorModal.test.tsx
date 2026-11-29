@@ -329,7 +329,7 @@ describe('the daily translation limit', () => {
     server.failWith(dailyLimitError());
     renderInApp(
       <TranslationProvider>
-        <p>{renderTappableText('Kot śpi.', { sentenceContext: 'Kot śpi.' })}</p>
+        <div>{renderTappableText('Kot śpi.', { sentenceContext: 'Kot śpi.' })}</div>
         <Page />
       </TranslationProvider>
     );

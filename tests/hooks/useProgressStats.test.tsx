@@ -54,10 +54,12 @@ vi.mock('../../src/lib/storage/customSentences', () => ({
   loadCustomSentences: vi.fn(),
   subscribeCustomSentences: vi.fn(),
 }));
-// Saving a changed setting is the storage boundary; the providers update their state first.
+// Saving a changed setting or a rated card is the storage boundary; the providers update
+// their state first.
 vi.mock('../../src/lib/storage/reviewDeckStorage', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/lib/storage/reviewDeckStorage')>()),
   saveDeckSettings: vi.fn(),
+  saveReviewStore: vi.fn(),
 }));
 // The learner's saved session filters.
 vi.mock('../../src/lib/storage/userDocs', async (importOriginal) => {
