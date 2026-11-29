@@ -73,6 +73,13 @@ export function PrivacyPolicyPage() {
             sentences you add to your own vocabulary. OpenAI doesn&apos;t use this data to train its
             models and may keep it for up to 30 days to monitor for abuse.
           </li>
+          <li>
+            <strong>Sentry</strong> receives a report when the app hits an error, so it can be
+            fixed: the error and where in the code it happened, your browser and device type, the
+            page you were on and the app&apos;s recent steps before the error, such as pages opened
+            and requests made, whose addresses can include your account ID. It doesn&apos;t receive
+            your name, email address or what you typed, and reports are deleted after 30 days.
+          </li>
         </ul>
       </Section>
 

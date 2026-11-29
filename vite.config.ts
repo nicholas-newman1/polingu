@@ -2,7 +2,10 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import checker from 'vite-plugin-checker';
 import { VitePWA } from 'vite-plugin-pwa';
+import { sentryVitePlugin } from '@sentry/vite-plugin';
 import { devSignInPlugin } from './scripts/lib/devSignInPlugin.ts';
+
+const uploadSourceMaps = !!process.env.SENTRY_AUTH_TOKEN;
 
 export default defineConfig({
   define: {
@@ -78,5 +81,19 @@ export default defineConfig({
         ],
       },
     }),
+    // Uploads source maps so Sentry shows readable stack traces, then deletes them so they
+    // aren't deployed. Runs only where SENTRY_AUTH_TOKEN is set (the deploy workflow).
+    sentryVitePlugin({
+      org: process.env.SENTRY_ORG,
+      project: process.env.SENTRY_PROJECT,
+      authToken: process.env.SENTRY_AUTH_TOKEN,
+      release: { name: process.env.COMMIT_SHA },
+      sourcemaps: { filesToDeleteAfterUpload: ['dist/**/*.map'] },
+      disable: !uploadSourceMaps,
+      telemetry: false,
+    }),
   ],
+  build: {
+    sourcemap: uploadSourceMaps ? 'hidden' : false,
+  },
 });

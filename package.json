@@ -42,6 +42,7 @@
     "@google-cloud/text-to-speech": "^7.2.0",
     "@mui/icons-material": "^7.3.6",
     "@mui/material": "^7.3.6",
+    "@sentry/react": "^11.20.0",
     "@tanstack/react-virtual": "^3.14.28",
     "dexie": "^4.4.7",
     "firebase": "^12.7.0",
@@ -56,6 +57,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@firebase/rules-unit-testing": "^5.0.2",
+    "@sentry/vite-plugin": "^11.20.0",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
