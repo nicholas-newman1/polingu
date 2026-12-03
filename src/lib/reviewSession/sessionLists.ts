@@ -65,7 +65,7 @@ export function removeFromDayLists<Store extends DayLists>(
 
 /**
  * Starts a new day's lists when `store` is dated before `today`, so reviews made
- * after midnight in a session opened the day before are counted for the new day.
+ * after 04:00 in a session opened the day before are counted for the new day.
  */
 export function startDayIfNeeded<Store extends DayLists>(store: Store, today: string): Store {
   if (store.lastReviewDate === today) return store;

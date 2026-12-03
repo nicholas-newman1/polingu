@@ -813,13 +813,13 @@ describe('useProgressStats: day boundaries', () => {
   const HOUR = 36e5;
 
   /**
-   * Late yesterday evening, with the app open: word a was reviewed and is due again early
+   * Late yesterday evening, with the app open: word a was reviewed and is due again at 06:00
    * this morning, word b was introduced and is still being learned, word c is unseen. One
    * new word a day from Polish to English.
    */
   function renderLateEvening() {
     vi.useRealTimers();
-    // Timers too, so the night passing also fires anything scheduled for midnight.
+    // Timers too, so the night passing also fires anything scheduled for 04:00.
     vi.useFakeTimers({
       toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
     });
@@ -842,28 +842,31 @@ describe('useProgressStats: day boundaries', () => {
     return { ...h, later };
   }
 
-  test("before midnight, the day's lists hide the cards already done and the new card used", () => {
+  test("before 04:00, the day's lists hide the cards already done and the new card used", () => {
     const h = renderLateEvening();
     expect(h.stats().vocabularyByDirection['pl-to-en'].due).toBe(0);
 
-    h.later(0.25);
+    h.later(4.4); // 03:54
 
     expect(h.stats().vocabularyByDirection['pl-to-en'].due).toBe(0);
   });
 
-  test("after midnight, yesterday's lists no longer hide the cards due today", () => {
+  test("from 04:00, yesterday's lists no longer hide the cards due today, even those due later", () => {
     const h = renderLateEvening();
 
-    h.later(8.5);
+    h.later(4.6); // 04:06, before word a's 06:00 due time
 
     expect(h.stats().vocabularyByDirection['pl-to-en'].due).toBe(3);
   });
 
-  test('with the page left open and nothing else happening, the numbers start a new day at midnight', () => {
+  test('with the page left open and nothing else happening, the numbers start a new day at 04:00', () => {
     const h = renderLateEvening();
     expect(h.stats().vocabularyByDirection['pl-to-en'].due).toBe(0);
 
-    act(() => vi.advanceTimersByTime(8.5 * HOUR));
+    act(() => vi.advanceTimersByTime(4.5 * HOUR - 2000)); // 03:59:58
+    expect(h.stats().vocabularyByDirection['pl-to-en'].due).toBe(0);
+
+    act(() => vi.advanceTimersByTime(4000)); // 04:00:02
 
     expect(h.stats().vocabularyByDirection['pl-to-en'].due).toBe(3);
   });

@@ -1,10 +1,9 @@
+import { studyDayString } from '../studyDay';
+
 /**
- * Local calendar date as YYYY-MM-DD. Daily review counters roll over at the
- * user's midnight, not UTC midnight.
+ * Today's study day as YYYY-MM-DD. Daily review counters roll over at 04:00 on
+ * the learner's own clock, not at UTC midnight (see studyDay.ts).
  */
 export function getTodayString(): string {
-  const now = new Date();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `${now.getFullYear()}-${month}-${day}`;
+  return studyDayString();
 }

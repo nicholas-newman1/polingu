@@ -31,7 +31,10 @@ describe.each(MODULES)('$name scheduler', (module) => {
       { id: 'due-this-instant', card: fsrsCard(State.Review, new Date()) },
       // Rated Again earlier today and the app was closed: it must come back.
       { id: 'again-before-reload', card: learning(1), introducedToday: true },
-      { id: 'due-in-a-minute', card: fsrsCard(State.Review, inMinutes(1)) },
+      // NOW is 15:00, and the study day runs until 04:00 tomorrow.
+      { id: 'due-this-evening', card: fsrsCard(State.Review, inMinutes(6 * 60)) },
+      { id: 'due-at-3am', card: fsrsCard(State.Review, inMinutes(12 * 60)) },
+      { id: 'due-at-4am', card: fsrsCard(State.Review, inMinutes(13 * 60)) },
       { id: 'not-due-for-days', card: graduated(4) },
       { id: 'learning-finished-today', card: learning(10), reviewedToday: true },
       { id: 'overdue-but-reviewed-on-other-device', card: graduated(-1), reviewedToday: true },
@@ -48,6 +51,8 @@ describe.each(MODULES)('$name scheduler', (module) => {
         'overdue',
         'due-this-instant',
         'again-before-reload',
+        'due-this-evening',
+        'due-at-3am',
       ])
     );
   });

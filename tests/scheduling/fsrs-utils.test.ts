@@ -124,15 +124,28 @@ describe('forgetCard', () => {
 });
 
 describe('isDue', () => {
-  test('a card is due from the instant of its due date, never before', () => {
-    expect(isDue(dueIn(0))).toBe(true);
+  // NOW is 15:00, so today's study day runs until 04:00 tomorrow, 13 hours away.
+  test('a card due at any time before the next 04:00 is due all day today', () => {
     expect(isDue(dueIn(-1))).toBe(true);
-    expect(isDue(dueIn(1))).toBe(false);
+    expect(isDue(dueIn(0))).toBe(true);
+    expect(isDue(dueIn(6 * HOUR))).toBe(true);
+    expect(isDue(dueIn(13 * HOUR - 1))).toBe(true);
   });
 
-  test('a learning card is due by its step, and an unseen card is never due', () => {
+  test('a card due from the next 04:00 on waits for that day', () => {
+    expect(isDue(dueIn(13 * HOUR))).toBe(false);
+    expect(isDue(dueIn(DAY))).toBe(false);
+  });
+
+  test('between midnight and 04:00 it is still the previous study day', () => {
+    freezeTime('2026-11-27T01:00:00-05:00');
+    expect(isDue(fsrsCard(State.Review, new Date('2026-11-27T03:59:00-05:00')))).toBe(true);
+    expect(isDue(fsrsCard(State.Review, new Date('2026-11-27T04:00:00-05:00')))).toBe(false);
+  });
+
+  test('a learning card due today is due, and an unseen card is never due', () => {
     expect(isDue(learning(-1))).toBe(true);
-    expect(isDue(learning(1))).toBe(false);
+    expect(isDue(learning(10))).toBe(true);
     expect(isDue(createEmptyCard(new Date(NOW.getTime() - DAY)))).toBe(false);
   });
 

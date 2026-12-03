@@ -214,11 +214,14 @@ describe('getOrCreate*ReviewData', () => {
 });
 
 describe('helpers', () => {
-  test('today is the local calendar date, even after UTC has rolled over', () => {
+  test('today is the local study day, even after UTC has rolled over', () => {
     freezeTime('2026-11-26T23:30:00-05:00');
     expect(getTodayString()).toBe('2026-11-26');
 
     freezeTime('2026-01-01T00:00:00-05:00');
+    expect(getTodayString()).toBe('2025-12-31');
+
+    freezeTime('2026-01-01T04:00:00-05:00');
     expect(getTodayString()).toBe('2026-01-01');
   });
 

@@ -1,17 +1,17 @@
 import { useEffect, useState } from 'react';
 import { getTodayString } from '../../lib/storage/helpers';
+import { startOfNextStudyDay } from '../../lib/studyDay';
 
 const SLACK_MS = 1000;
 
 function msUntilTomorrow(): number {
   const now = new Date();
-  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-  return tomorrow.getTime() - now.getTime() + SLACK_MS;
+  return startOfNextStudyDay(now).getTime() - now.getTime() + SLACK_MS;
 }
 
 /**
  * Today's date (getTodayString), re-rendering the caller when the day changes,
- * so the day's lists start afresh while the app stays open past midnight.
+ * so the day's lists start afresh while the app stays open past 04:00.
  */
 export function useToday(): string {
   const [, setDay] = useState(getTodayString);
@@ -33,6 +33,6 @@ export function useToday(): string {
     };
   }, []);
 
-  // Read at render, so any re-render after midnight is already on the new day.
+  // Read at render, so any re-render after 04:00 is already on the new day.
   return getTodayString();
 }

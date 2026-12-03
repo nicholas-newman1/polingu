@@ -41,15 +41,16 @@ const order = (ordering: ListeningOrdering, entries = pool()) =>
 
 describe('listening order', () => {
   test('"due" plays only started cards that are due, most overdue first', () => {
-    expect(order('due')).toEqual(['overdue-3d', 'relearning-overdue', 'learning-due-1-min-ago']);
+    expect(order('due')).toEqual([
+      'overdue-3d',
+      'relearning-overdue',
+      'learning-due-1-min-ago',
+      'learning-in-10-min',
+    ]);
   });
 
   test('"practice ahead" plays started cards not yet due, soonest first', () => {
-    expect(order('practice-ahead')).toEqual([
-      'learning-in-10-min',
-      'graduated-in-2d',
-      'graduated-in-9d',
-    ]);
+    expect(order('practice-ahead')).toEqual(['graduated-in-2d', 'graduated-in-9d']);
   });
 
   test('"learned" plays only graduated cards, due or not', () => {

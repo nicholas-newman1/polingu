@@ -172,12 +172,12 @@ describe.each(FEATURES)('$name', (feature) => {
     });
   });
 
-  test('counters reset on the next local day while the cards are kept', async () => {
+  test('counters reset on the next local study day while the cards are kept', async () => {
     freezeTime('2026-11-26T10:00:00-05:00');
     signIn();
     await feature.save(['a', 'b'], '2026-11-26');
 
-    setTime('2026-11-27T00:00:01-05:00');
+    setTime('2026-11-27T04:00:01-05:00');
 
     expect(await feature.load()).toEqual({
       cards: ['a', 'b'],
@@ -206,18 +206,18 @@ describe.each(FEATURES)('$name', (feature) => {
   });
 });
 
-describe('the daily rollover follows the local calendar', () => {
+describe('the daily rollover follows the local clock', () => {
   const vocab = vocabulary('pl-to-en');
 
-  test('counters survive until 23:59:59 local and reset one second later', async () => {
+  test('counters survive until 03:59:59 local and reset one second later', async () => {
     freezeTime('2026-11-26T08:00:00-05:00');
     signIn();
     await vocab.save(['a'], getTodayString());
 
-    setTime('2026-11-26T23:59:59-05:00');
+    setTime('2026-11-27T03:59:59-05:00');
     expect((await vocab.load()).reviewed).toEqual(['a']);
 
-    setTime('2026-11-27T00:00:00-05:00');
+    setTime('2026-11-27T04:00:00-05:00');
     expect((await vocab.load()).reviewed).toEqual([]);
   });
 
@@ -230,12 +230,15 @@ describe('the daily rollover follows the local calendar', () => {
     expect(await vocab.load()).toMatchObject({ reviewed: ['a'], date: '2026-11-26' });
   });
 
-  test('the spring-forward night (23-hour day) still resets at local midnight', async () => {
+  test('the spring-forward night (23-hour day) still resets at 04:00 local', async () => {
     freezeTime('2026-03-07T23:30:00-05:00');
     signIn();
     await vocab.save(['a'], getTodayString());
 
     setTime('2026-03-08T03:30:00-04:00'); // after clocks jump from 2:00 to 3:00
+    expect(await vocab.load()).toMatchObject({ reviewed: ['a'], date: '2026-03-07' });
+
+    setTime('2026-03-08T04:00:00-04:00');
     expect(await vocab.load()).toMatchObject({ reviewed: [], date: '2026-03-08' });
   });
 
@@ -245,7 +248,8 @@ describe('the daily rollover follows the local calendar', () => {
     await vocab.save(['a'], getTodayString());
 
     setTime('2026-11-01T01:30:00-05:00'); // second 1:30, standard time
-    expect(await vocab.load()).toMatchObject({ reviewed: ['a'], date: '2026-11-01' });
+    // Before 04:00, so both still belong to the study day that began on the 31st.
+    expect(await vocab.load()).toMatchObject({ reviewed: ['a'], date: '2026-10-31' });
   });
 
   test('a day with no saved session yet starts with empty counters dated today', async () => {
