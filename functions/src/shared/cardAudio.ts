@@ -13,6 +13,14 @@ export interface CustomCardItem {
   [key: string]: unknown;
 }
 
+/**
+ * A vocabulary card's Polish as it should be spoken: the two aspects of a verb card
+ * ("robić / zrobić") are read with a pause, not as "slash".
+ */
+function speakableVocabulary(polish: string): string {
+  return polish.replace(/\s*\/\s*/g, ', ');
+}
+
 interface PerCardTriggerConfig {
   audioType: AudioType;
   getText: (item: CustomCardItem) => string;
@@ -23,7 +31,10 @@ const PER_CARD_CONFIGS: Record<
   PerCardTriggerConfig
 > = {
   customSentences: { audioType: 'custom-sentence', getText: (i) => i.polish ?? '' },
-  customVocabulary: { audioType: 'custom-vocabulary', getText: (i) => i.polish ?? '' },
+  customVocabulary: {
+    audioType: 'custom-vocabulary',
+    getText: (i) => speakableVocabulary(i.polish ?? ''),
+  },
   customDeclension: { audioType: 'custom-declension', getText: (i) => i.back ?? '' },
 };
 
@@ -74,7 +85,7 @@ interface SystemCardAudioConfig {
 const SYSTEM_CARD_AUDIO_CONFIGS = {
   vocabulary: {
     audioType: 'vocabulary',
-    getText: (d) => ((d.polish as string) ?? '').trim(),
+    getText: (d) => speakableVocabulary(((d.polish as string) ?? '').trim()),
   },
   sentences: {
     audioType: 'sentence',

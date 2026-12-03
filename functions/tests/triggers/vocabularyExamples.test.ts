@@ -55,6 +55,14 @@ function writeVocab(before: Example[] | undefined | null, after: Example[] | und
 
 const mirrorPath = (exampleId: string) => `sentences/${mirrorSentenceIdFor('w1', exampleId)}`;
 
+/** A mirror sentence still linked to word w1's example. */
+const linked = (exampleId: string, polish: string) => ({
+  polish,
+  source: 'vocab-example',
+  sourceVocabularyId: 'w1',
+  sourceExampleId: exampleId,
+});
+
 /** The model rates every sentence `level`. */
 function cefrAlways(level: string | null | Error) {
   openai.replyAlways(() => level);
@@ -197,8 +205,8 @@ describe('onVocabularyExamplesWrite', () => {
   });
 
   test('deletes the mirror of a removed example and leaves the others', async () => {
-    db.seed(mirrorPath('e1'), { polish: kot.polish });
-    db.seed(mirrorPath('e2'), { polish: pies.polish });
+    db.seed(mirrorPath('e1'), linked('e1', kot.polish));
+    db.seed(mirrorPath('e2'), linked('e2', pies.polish));
 
     await writeVocab([kot, pies], [pies]);
     expect(db.data(mirrorPath('e1'))).toBeUndefined();
@@ -206,15 +214,25 @@ describe('onVocabularyExamplesWrite', () => {
   });
 
   test('deletes every mirror when the word is deleted', async () => {
-    db.seed(mirrorPath('e1'), { polish: kot.polish });
-    db.seed(mirrorPath('e2'), { polish: pies.polish });
+    db.seed(mirrorPath('e1'), linked('e1', kot.polish));
+    db.seed(mirrorPath('e2'), linked('e2', pies.polish));
 
     await writeVocab([kot, pies], null);
     expect(db.childPaths('sentences')).toEqual([]);
   });
 
+  test('keeps a sentence that was unlinked from the word before it was deleted', async () => {
+    // Merging two aspect cards keeps the removed card's examples as ordinary sentences.
+    db.seed(mirrorPath('e1'), { polish: kot.polish, tags: [] });
+    db.seed(mirrorPath('e2'), linked('e2', pies.polish));
+
+    await writeVocab([kot, pies], null);
+    expect(db.data(mirrorPath('e1'))).toEqual({ polish: kot.polish, tags: [] });
+    expect(db.data(mirrorPath('e2'))).toBeUndefined();
+  });
+
   test('a failed mirror delete does not stop the other examples syncing', async () => {
-    db.seed(mirrorPath('e1'), { polish: kot.polish });
+    db.seed(mirrorPath('e1'), linked('e1', kot.polish));
     db.failWrites({ op: 'delete', path: mirrorPath('e1') });
     cefrAlways('A1');
 
@@ -260,7 +278,7 @@ describe('onCustomVocabularyExamplesWrite', () => {
   });
 
   test('deletes the owner’s mirror when the example is removed', async () => {
-    db.seed(customMirror('e1'), { polish: kot.polish });
+    db.seed(customMirror('e1'), linked('e1', kot.polish));
     db.seed(`users/u2/customSentences/${customMirrorSentenceIdFor('w1', 'e1')}`, { polish: 'x' });
 
     await runDocumentWrite(

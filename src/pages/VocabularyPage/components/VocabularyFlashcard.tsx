@@ -207,7 +207,8 @@ function WordDetails({ word }: { word: VocabularyWord }) {
       </Stack>
 
       {word.notes && (
-        <FlashcardHint variant="body2" color="text.disabled" sx={{ mb: 2 }}>
+        // pre-line: a verb's ja / ty forms sit on the first line, any other notes below.
+        <FlashcardHint variant="body2" color="text.disabled" sx={{ mb: 2, whiteSpace: 'pre-line' }}>
           💡 {word.notes}
         </FlashcardHint>
       )}

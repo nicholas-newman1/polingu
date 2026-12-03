@@ -48,6 +48,8 @@ export interface VocabularyWord extends CardAudioFields {
   examples?: ExampleSentence[];
   isCustom?: boolean;
   audioUrl?: string;
+  /** Set once a verb card's aspect pair was looked for, so the server doesn't look again. */
+  aspectPairChecked?: boolean;
 }
 
 export interface CustomVocabularyWord extends CustomItemBase {
@@ -58,6 +60,8 @@ export interface CustomVocabularyWord extends CustomItemBase {
   notes?: string;
   examples?: ExampleSentence[];
   audioUrl?: string;
+  /** Set once a verb card's aspect pair was looked for, so the server doesn't look again. */
+  aspectPairChecked?: boolean;
 }
 
 import type { CardReviewData, ReviewDataStore, TranslationDirection } from './common';

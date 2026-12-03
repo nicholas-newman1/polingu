@@ -12,6 +12,7 @@ import { generateAudioPreview } from '../../src/callables/generateAudioPreview.j
 import { saveAudio } from '../../src/callables/saveAudio.js';
 import { createSystemAudio } from '../../src/callables/createSystemAudio.js';
 import { deleteSystemAudio } from '../../src/callables/deleteSystemAudio.js';
+import { suggestAspectPair } from '../../src/callables/suggestAspectPair.js';
 import { AUDIO_BUCKET } from '../../src/shared/config.js';
 import { createUser, db, installFakes, openai, storage, tasks, tts } from '../support/sdk.js';
 import { call } from '../support/invoke.js';
@@ -44,6 +45,7 @@ const valid = {
   saveAudio: { audioBase64: Buffer.from('mp3').toString('base64'), type: 'sentence', id: 's1' },
   createSystemAudio: { title: 'Lekcja', text: 'Dzień dobry.' },
   deleteSystemAudio: { id: 's1' },
+  suggestAspectPair: { polish: 'robić', english: 'to do' },
 };
 
 const callables = [
@@ -55,6 +57,7 @@ const callables = [
   ['saveAudio', saveAudio],
   ['createSystemAudio', createSystemAudio],
   ['deleteSystemAudio', deleteSystemAudio],
+  ['suggestAspectPair', suggestAspectPair],
 ] as const;
 
 const callers = [
@@ -96,7 +99,14 @@ describe('admins', () => {
     db.seed('sentences/s1', { polish: 'Cześć' });
     db.seed('systemAudioItems/s1', { id: 's1', storagePath: '' });
     openai.replyAlways(() =>
-      JSON.stringify({ examples: [{ polish: 'a', english: 'b' }], sentences: [], suggestions: [] })
+      JSON.stringify({
+        examples: [{ polish: 'a', english: 'b' }],
+        sentences: [],
+        suggestions: [],
+        isVerb: false,
+        imperfective: null,
+        perfective: null,
+      })
     );
     vi.stubGlobal(
       'fetch',

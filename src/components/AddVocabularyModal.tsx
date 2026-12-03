@@ -24,6 +24,8 @@ import { useEditModal } from '../hooks/useEditModal';
 import { useExampleRows } from '../hooks/useExampleRows';
 import { type ModalSaveResult } from '../hooks/useOptimisticModalSave';
 import { usePolishEnglishFormAutoTranslate } from '../hooks/usePolishEnglishAutoTranslate';
+import { useAspectPairSuggestion } from '../hooks/useAspectPairSuggestion';
+import { speakableVocabulary, withHint } from '../lib/utils/aspectPairs';
 import { normalizeCustomVocabularyFields } from '../lib/utils/normalizeCustomVocabularyFields';
 import { AudioRegenerator } from './AudioRegenerator';
 import { AiExampleGenerator } from './AiExampleGenerator';
@@ -155,7 +157,7 @@ function WordAudioSection({ word, text, onAudioSaved }: WordAudioSectionProps) {
   return (
     <>
       <AudioRegenerator
-        text={text}
+        text={speakableVocabulary(text)}
         type={word.isCustom ? 'custom-vocabulary' : 'vocabulary'}
         id={String(word.id)}
         currentAudioUrl={'audioUrl' in word ? word.audioUrl : undefined}
@@ -164,6 +166,43 @@ function WordAudioSection({ word, text, onAudioSaved }: WordAudioSectionProps) {
       />
       <Divider sx={{ my: 1 }} />
     </>
+  );
+}
+
+interface AspectPairNoteProps {
+  suggestion: ReturnType<typeof useAspectPairSuggestion>;
+}
+
+/**
+ * What the aspect pair lookup did to the Polish field, with a way to undo it, and the
+ * ja / ty forms that saving adds to the notes.
+ */
+function AspectPairNote({ suggestion }: AspectPairNoteProps) {
+  const { loading, filled, noPair, hint, undo } = suggestion;
+  const hasStatus = loading || filled || noPair;
+  if (!hasStatus && !hint) return null;
+  return (
+    <Box role="status" sx={{ mt: -1 }}>
+      {hasStatus && (
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minHeight: 30 }}>
+          <Typography variant="caption" color="text.secondary">
+            {loading && 'Looking up the aspect pair…'}
+            {filled && 'Added its other aspect.'}
+            {noPair && 'This verb has no aspect pair.'}
+          </Typography>
+          {filled && (
+            <Button size="small" type="button" onClick={undo} sx={{ textTransform: 'none' }}>
+              Undo
+            </Button>
+          )}
+        </Box>
+      )}
+      {hint && !loading && (
+        <Typography variant="caption" color="text.secondary" component="p">
+          Saving adds “{hint}” to the notes.
+        </Typography>
+      )}
+    </Box>
   );
 }
 
@@ -209,6 +248,16 @@ export function AddVocabularyModal({
   );
   const exampleRows = useExampleRows({ control, getValues, setValue });
 
+  const aspectPair = useAspectPairSuggestion({
+    enabled: open && isAdmin && !editWord,
+    polish: polishWord ?? '',
+    english: englishWord ?? '',
+    setPolish: (polish) => setValue('polish', polish, { shouldValidate: true, shouldDirty: true }),
+    onVerb: () => {
+      if (!getValues('partOfSpeech')) setValue('partOfSpeech', 'verb');
+    },
+  });
+
   const { handleClose, handleAudioSaved, save } = useEditModal({
     open,
     onClose,
@@ -237,8 +286,9 @@ export function AddVocabularyModal({
         english: data.english.trim(),
         partOfSpeech: data.partOfSpeech || undefined,
         gender: showGenderField && data.gender ? data.gender : undefined,
-        notes: data.notes.trim() || undefined,
+        notes: withHint(data.notes, aspectPair.hint),
         examples: validExamples.length > 0 ? validExamples : undefined,
+        aspectPairChecked: aspectPair.checked || undefined,
       })
     );
   };
@@ -282,6 +332,7 @@ export function AddVocabularyModal({
             autoFocus={!hasPrefilledValues}
             placeholders={{ polish: 'e.g., kot', english: 'e.g., cat' }}
           />
+          <AspectPairNote suggestion={aspectPair} />
 
           <VocabularyDetails key={String(open)} editMode={Boolean(editWord)}>
             <Controller

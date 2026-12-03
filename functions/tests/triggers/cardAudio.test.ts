@@ -279,3 +279,25 @@ describe.each(customCards)('custom $name cards', ({ trigger, collection, textFie
     expect(db.data(pathFor(admin.uid))).toEqual(card('Cześć'));
   });
 });
+
+describe('verb cards holding both aspects', () => {
+  const admin = createUser('admin-1', { admin: true });
+
+  test('a built-in pair is read with a pause instead of the slash', async () => {
+    await runDocumentWrite(onVocabularyWrite, 'vocabulary/{docId}', 'vocabulary/c1', undefined, {
+      polish: 'robić / zrobić',
+    });
+    expect(spoken()).toEqual(['robić, zrobić']);
+  });
+
+  test('adding the other aspect to a custom card regenerates its audio', async () => {
+    await runDocumentWrite(
+      onCustomVocabularyWrite,
+      'users/{userId}/customVocabulary/{cardId}',
+      `users/${admin.uid}/customVocabulary/c1`,
+      { id: 'c1', polish: 'robić', audioUrl: 'old' },
+      { id: 'c1', polish: 'robić / zrobić', audioUrl: 'old' }
+    );
+    expect(spoken()).toEqual(['robić, zrobić']);
+  });
+});

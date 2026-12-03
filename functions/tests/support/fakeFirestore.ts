@@ -1,6 +1,6 @@
 /**
  * In-memory stand-in for the firebase-admin Firestore API, covering the calls
- * functions/src makes: collection/doc refs, get/set/update/delete, `where('==')`
+ * functions/src makes: collection/doc refs, get/set/update/delete, `where('==' / 'in')`
  * and `limit` queries, transactions and batches, listCollections, recursiveDelete
  * and the FieldValue sentinels.
  *
@@ -310,7 +310,7 @@ class FakeQuerySnapshot {
   }
 }
 
-type Filter = { field: string; value: unknown };
+type Filter = { field: string; op: '==' | 'in'; value: unknown };
 
 export class FakeQuery {
   constructor(
@@ -321,8 +321,10 @@ export class FakeQuery {
   ) {}
 
   where(field: string, op: string, value: unknown) {
-    if (op !== '==') throw new Error(`FakeFirestore only supports '==' queries, got ${op}`);
-    return new FakeQuery(this.store, this.path, [...this.filters, { field, value }], this.max);
+    if (op !== '==' && op !== 'in') {
+      throw new Error(`FakeFirestore only supports '==' and 'in' queries, got ${op}`);
+    }
+    return new FakeQuery(this.store, this.path, [...this.filters, { field, op, value }], this.max);
   }
 
   limit(max: number) {
@@ -333,7 +335,13 @@ export class FakeQuery {
     let docs = this.store
       .childPaths(this.path)
       .map((p) => this.store.readDoc(p))
-      .filter((snap) => this.filters.every(({ field, value }) => snap.data()?.[field] === value));
+      .filter((snap) =>
+        this.filters.every(({ field, op, value }) =>
+          op === 'in'
+            ? (value as unknown[]).includes(snap.data()?.[field])
+            : snap.data()?.[field] === value
+        )
+      );
     if (this.max !== undefined) docs = docs.slice(0, this.max);
     return new FakeQuerySnapshot(docs);
   }

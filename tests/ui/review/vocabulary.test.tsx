@@ -94,6 +94,23 @@ describe('a vocabulary session', () => {
     expect(session.intervals()).toEqual({ Again: '1m', Hard: '6m', Good: '10m', Easy: '8d' });
   });
 
+  test("a verb's hint shows its ja / ty forms on their own line above the other notes", async () => {
+    seed.vocabulary(
+      word(1, 'robić / zrobić', 'to do', {
+        partOfSpeech: 'verb',
+        notes: 'robię, robisz / zrobię, zrobisz\nAlso "to make".',
+      })
+    );
+
+    const { page, session } = await openDeck();
+    expect(page.queryByText(/robię, robisz/)).not.toBeInTheDocument();
+
+    session.reveal();
+    const hint = page.getByText(/robię, robisz/);
+    expect(hint.textContent).toBe('💡 robię, robisz / zrobię, zrobisz\nAlso "to make".');
+    expect(getComputedStyle(hint).whiteSpace).toBe('pre-line');
+  });
+
   test('a review word shows longer intervals than a new one', async () => {
     seed.vocabulary(kot);
     seed.progress(PL_EN, 1, 'wordId', reviewCardDueIn(-1));

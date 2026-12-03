@@ -2,6 +2,7 @@ import './shared/firebase.js';
 
 export { translate } from './callables/translate.js';
 export { explainTranslation } from './callables/explainTranslation.js';
+export { suggestAspectPair } from './callables/suggestAspectPair.js';
 export { generateExample } from './callables/generateExample.js';
 export { generateSentences } from './callables/generateSentences.js';
 export { discoverCurriculum } from './callables/discoverCurriculum.js';
@@ -29,6 +30,8 @@ export { onCustomSentenceWrite } from './triggers/firestore/onCustomSentenceWrit
 export { onCustomVocabularyWrite } from './triggers/firestore/onCustomVocabularyWrite.js';
 export { onCustomDeclensionWrite } from './triggers/firestore/onCustomDeclensionWrite.js';
 export { onVocabularyWrite } from './triggers/firestore/onVocabularyWrite.js';
+export { onVocabularyAspectPair } from './triggers/firestore/onVocabularyAspectPair.js';
+export { onCustomVocabularyAspectPair } from './triggers/firestore/onCustomVocabularyAspectPair.js';
 export { onSentenceWrite } from './triggers/firestore/onSentenceWrite.js';
 export { onDeclensionCardWrite } from './triggers/firestore/onDeclensionCardWrite.js';
 export { onVerbWrite } from './triggers/firestore/onVerbWrite.js';

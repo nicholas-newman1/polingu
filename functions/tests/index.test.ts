@@ -76,6 +76,9 @@ describe('deployed functions', () => {
     ['processUserTextAudio', ['OPENAI_API_KEY']],
     ['onVocabularyExamplesWrite', ['OPENAI_API_KEY']],
     ['onCustomVocabularyExamplesWrite', ['OPENAI_API_KEY']],
+    ['suggestAspectPair', ['OPENAI_API_KEY']],
+    ['onVocabularyAspectPair', ['OPENAI_API_KEY']],
+    ['onCustomVocabularyAspectPair', ['OPENAI_API_KEY']],
   ])('%s is deployed with access to %j', (name, secrets) => {
     expect(secretsOf(name)).toEqual(secrets);
   });

@@ -35,10 +35,27 @@ interface MirrorSentencesTarget {
   allowAssessment?: (polish: string) => Promise<boolean>;
 }
 
+/** Whether a sentence is still the mirror of this word's example. */
+function isMirrorOf(sentence: DocumentData | undefined, wordId: string, exampleId: string) {
+  return (
+    sentence?.source === VOCAB_EXAMPLE_SOURCE &&
+    String(sentence.sourceVocabularyId) === wordId &&
+    sentence.sourceExampleId === exampleId
+  );
+}
+
+/**
+ * Deletes the example's mirror sentence, unless it has been unlinked from the word and
+ * kept as an ordinary sentence (as when two aspect cards are merged).
+ */
 async function deleteMirror(target: MirrorSentencesTarget, exampleId: string): Promise<void> {
   const sentenceId = target.mirrorIdFor(target.wordId, exampleId);
+  const ref = target.sentences.doc(sentenceId);
   try {
-    await target.sentences.doc(sentenceId).delete();
+    await db.runTransaction(async (tx) => {
+      const sentence = (await tx.get(ref)).data();
+      if (isMirrorOf(sentence, target.wordId, exampleId)) tx.delete(ref);
+    });
   } catch (error) {
     console.error(`Failed to delete ${target.describe(sentenceId)}:`, error);
   }

@@ -30,6 +30,7 @@
     "audio:conjugation": "tsx scripts/audio-generate-conjugation.ts",
     "audio:aspect-pairs": "tsx scripts/audio-generate-aspect-pairs.ts",
     "migrate:review-data": "tsx scripts/migrate-review-data.ts",
+    "vocab:aspect-pairs": "tsx scripts/vocab-aspect-pairs.ts",
     "admin:set": "tsx scripts/set-admin.ts"
   },
   "dependencies": {
