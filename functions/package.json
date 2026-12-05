@@ -15,7 +15,7 @@
   "main": "lib/index.js",
   "dependencies": {
     "@google-cloud/text-to-speech": "^7.2.0",
-    "firebase-admin": "^13.6.0",
+    "firebase-admin": "^14.5.1",
     "firebase-functions": "^7.4.0",
     "music-metadata": "^13.0.1",
     "openai": "^7.64.0",
