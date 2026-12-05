@@ -42,7 +42,7 @@
     "@google-cloud/storage": "^7.19.0",
     "@google-cloud/text-to-speech": "^7.2.0",
     "@mui/icons-material": "^7.3.6",
-    "@mui/material": "^7.3.6",
+    "@mui/material": "^9.6.0",
     "@sentry/react": "^11.20.0",
     "@tanstack/react-virtual": "^3.14.28",
     "dexie": "^4.4.7",
