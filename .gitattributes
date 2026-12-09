@@ -1,0 +1,3 @@
+# Check out text files with LF on every OS, whatever core.autocrlf says.
+# Tests parse the docs with \n, and Windows clones would otherwise get CRLF.
+* text=auto eol=lf
