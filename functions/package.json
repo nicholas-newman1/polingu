@@ -22,7 +22,7 @@
     "pdfjs-dist": "^6.5.438"
   },
   "devDependencies": {
-    "typescript": "^5.7.3"
+    "typescript": "^7.0.2"
   },
   "private": true,
   "overrides": {
