@@ -85,6 +85,14 @@ describe('sentence review', () => {
     session.reveal();
     expect(sentenceText(page, 'Mam kota.')).toBeInTheDocument();
   });
+
+  test('production has no hide Polish toggle, since the Polish is only the answer', async () => {
+    seed.sentences({ ...kot, audioUrl: 'https://audio.test/s1.mp3' });
+
+    const { page } = await openDeck('/sentences/production');
+    expect(page.getByText('I have a cat.')).toBeInTheDocument();
+    expect(page.queryByRole('button', { name: /Polish text/ })).not.toBeInTheDocument();
+  });
 });
 
 describe('going back and finishing', () => {

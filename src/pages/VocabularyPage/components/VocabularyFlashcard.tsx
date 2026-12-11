@@ -117,11 +117,11 @@ const GenerateSentencesButton = styled(Button)(({ theme }) => ({
 
 function WordText({
   text,
-  hidden,
+  hidden = false,
   Text,
 }: {
   text: string;
-  hidden: boolean;
+  hidden?: boolean;
   Text: typeof QuestionText | typeof AnswerText;
 }) {
   if (hidden) {
@@ -245,7 +245,7 @@ export function VocabularyFlashcard({
   const headerActions = hasAudio && (
     <>
       <AudioButton isPlaying={isPlaying} onToggle={toggleAudio} />
-      <HidePolishButton />
+      {isPolishToEnglish && <HidePolishButton />}
     </>
   );
 
@@ -283,11 +283,7 @@ export function VocabularyFlashcard({
 
   const answer = (
     <>
-      <WordText
-        text={isPolishToEnglish ? word.english : word.polish}
-        hidden={!isPolishToEnglish && polishHidden}
-        Text={AnswerText}
-      />
+      <WordText text={isPolishToEnglish ? word.english : word.polish} Text={AnswerText} />
       <WordDetails word={word} />
       {generateSentencesButton}
     </>

@@ -98,14 +98,9 @@ export function SentenceFlashcard({
       sentence.english
     );
 
-  const answerContent =
-    !isPolishToEnglish && hidePolish && !revealed ? (
-      <HiddenPolishPlaceholder />
-    ) : isPolishToEnglish ? (
-      sentence.english
-    ) : (
-      renderTappableText(sentence.polish, tappableTextOptions)
-    );
+  const answerContent = isPolishToEnglish
+    ? sentence.english
+    : renderTappableText(sentence.polish, tappableTextOptions);
 
   const handleDelete = async () => {
     const confirmed = await confirm({
@@ -121,7 +116,7 @@ export function SentenceFlashcard({
   const headerActions = (
     <>
       {hasAudio && <AudioButton isPlaying={isPlaying} onToggle={toggleAudio} />}
-      {hasAudio && <HidePolishButton />}
+      {hasAudio && isPolishToEnglish && <HidePolishButton />}
     </>
   );
 

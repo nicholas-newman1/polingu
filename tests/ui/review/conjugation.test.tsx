@@ -151,6 +151,16 @@ describe('going back, finishing and audio-only mode', () => {
     expect(page.getByRole('heading', { name: 'czytam' })).toBeInTheDocument();
     expect(page.getByText('czytać')).toBeInTheDocument();
   });
+
+  test('production has no hide Polish toggle, since the Polish is only the answer', async () => {
+    const withAudio = verb('czytac', 'czyta', 'read');
+    withAudio.conjugations.present!['1sg'].audioUrl = 'https://audio.test/czytam.mp3';
+    seed.verbs(withAudio);
+
+    const { page } = await openDeck('/conjugation/production');
+    expect(page.getByRole('button', { name: 'Play audio' })).toBeInTheDocument();
+    expect(page.queryByRole('button', { name: /Polish text/ })).not.toBeInTheDocument();
+  });
 });
 
 describe('conjugation filters', () => {

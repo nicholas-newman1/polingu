@@ -703,6 +703,8 @@ describe('audio-only mode', () => {
 
     const { page, session } = await openDeck('/vocabulary/production');
     expect(page.getByRole('heading', { name: 'cat' })).toBeInTheDocument();
+    // The Polish is only ever the answer here, so the toggle would do nothing.
+    expect(page.queryByRole('button', { name: /Polish text/ })).not.toBeInTheDocument();
     session.reveal();
     expect(page.getByRole('heading', { name: 'kot' })).toBeInTheDocument();
   });

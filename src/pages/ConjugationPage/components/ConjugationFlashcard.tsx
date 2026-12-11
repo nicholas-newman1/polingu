@@ -183,7 +183,7 @@ export function ConjugationFlashcard({
   const headerActions = hasAudio && (
     <>
       <AudioButton isPlaying={isPlaying} onToggle={toggleAudio} />
-      <HidePolishButton />
+      {isPolishToEnglish && <HidePolishButton />}
     </>
   );
 
