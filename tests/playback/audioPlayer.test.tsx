@@ -412,6 +412,20 @@ describe('transcript', () => {
     expect(scrolled).toBe(transcriptRows()[1]);
   });
 
+  test('the transcript keeps scrolling along after the track is updated on another device', async () => {
+    await openPlayerWith(NEWS);
+    media.play(500);
+
+    seedTracks({ ...LIBRARY[0], title: 'Evening news' });
+    await settle();
+    vi.mocked(Element.prototype.scrollIntoView).mockClear();
+    media.play(3_000);
+
+    expect(highlighted()).toEqual(['Oto najnowsze wiadomości']);
+    const scrolled = vi.mocked(Element.prototype.scrollIntoView).mock.contexts.at(-1);
+    expect(scrolled).toBe(transcriptRows()[1]);
+  });
+
   test('the highlight moves half a second ahead of the audio, and leaves gaps unlit', async () => {
     await openPlayerWith(NEWS);
     const el = media.withSource(trackUrl('t1'));
@@ -806,6 +820,25 @@ describe('buffering and offline playback', () => {
     expect(buffered.paused).toBe(false);
     expect(media.state(buffered).loads).toBe(loads);
     expect(storageServer.requested.length).toBe(requests);
+  });
+
+  test('skipping to a buffered track that is still downloading shows its length at once', async () => {
+    media.durations.set(trackUrl('t2'), 42);
+    await openLibrary();
+    media.autoLoad = false;
+    await tapTrack(NEWS);
+    act(() => media.arrive(media.withSource(trackUrl('t1'))));
+    goTo('/audio/player');
+    await settle();
+    act(() => media.arrivePartly(media.withSource(trackUrl('t2'))));
+
+    click('Next track');
+    await settle();
+
+    expect(shownTime()).toEqual(['0:00', '0:42']);
+    act(() => media.arrive(media.withSource(trackUrl('t2'))));
+    expect(playing()).toBe(trackUrl('t2'));
+    expect(shownTime()).toEqual(['0:00', '0:42']);
   });
 
   test('a track cached on the device plays without asking the server for it', async () => {

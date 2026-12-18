@@ -198,18 +198,17 @@ export function TranscriptView({
     }
   }, [activeSegmentIndex]);
 
+  // Entries leave with their element, never all at once: rows keep their element when a server
+  // update replaces the transcript, and React calls an unchanged ref callback only on mount and
+  // unmount, so nothing would put them back. Within a commit React detaches refs before attaching
+  // new ones, so a placeholder turning into its row ends up registered.
   const registerSegmentRef = useCallback((segIdx: number, el: HTMLDivElement | null) => {
     if (el) {
       segmentRefs.current.set(segIdx, el);
+    } else {
+      segmentRefs.current.delete(segIdx);
     }
   }, []);
-
-  useEffect(() => {
-    const refs = segmentRefs.current;
-    return () => {
-      refs.clear();
-    };
-  }, [transcript]);
 
   if (transcript.length === 0) {
     return (

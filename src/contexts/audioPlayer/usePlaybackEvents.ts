@@ -134,8 +134,12 @@ export function usePlaybackEvents(audioUrl: string | null, handles: PlaybackHand
       flushTime();
       playNextRef.current?.();
     };
+    // Also catches a duration the browser revises once it has read further into the file.
+    const onDurationChange = () => {
+      setDuration(Number.isFinite(audio.duration) ? audio.duration : 0);
+    };
     const onLoadedMetadata = () => {
-      setDuration(audio.duration);
+      onDurationChange();
       // Consumed by this track even when out of range, so it can't apply to a later one.
       const restoreTime = restoreTimeRef.current;
       restoreTimeRef.current = 0;
@@ -158,12 +162,16 @@ export function usePlaybackEvents(audioUrl: string | null, handles: PlaybackHand
     audio.addEventListener('play', onPlay);
     audio.addEventListener('pause', onPause);
     audio.addEventListener('ended', onEnded);
+    audio.addEventListener('durationchange', onDurationChange);
     audio.addEventListener('loadedmetadata', onLoadedMetadata);
     audio.addEventListener('seeked', onSeeked);
 
-    if (alreadyLoaded && audio.readyState >= 3) {
-      setDuration(audio.duration);
+    // A buffered element swapped in already has its metadata, so no event will report its length.
+    if (alreadyLoaded && audio.readyState >= HTMLMediaElement.HAVE_METADATA) {
+      onDurationChange();
       syncPositionState(audio);
+    }
+    if (alreadyLoaded && audio.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) {
       if (autoPlayRef.current) {
         audio.play().catch(() => {});
       }
@@ -175,6 +183,7 @@ export function usePlaybackEvents(audioUrl: string | null, handles: PlaybackHand
       audio.removeEventListener('play', onPlay);
       audio.removeEventListener('pause', onPause);
       audio.removeEventListener('ended', onEnded);
+      audio.removeEventListener('durationchange', onDurationChange);
       audio.removeEventListener('loadedmetadata', onLoadedMetadata);
       audio.removeEventListener('seeked', onSeeked);
       audio.removeEventListener('canplay', onCanPlay);

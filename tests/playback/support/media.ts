@@ -7,7 +7,7 @@
  *   - load() silently stops playback (no `pause` event) and resets the element:
  *     position 0, no duration, and playbackRate back to defaultPlaybackRate (step 7
  *     of the spec's media element load algorithm, which browsers implement). Once
- *     the source "arrives" it fires `loadedmetadata`, then `canplay`.
+ *     the source "arrives" it fires `durationchange`, `loadedmetadata`, then `canplay`.
  *   - setting `src` (property or attribute) runs the same load algorithm, as in a
  *     browser. jsdom's `new Audio(url)` sets the attribute internally, so it does not.
  *   - reaching the end fires `timeupdate`, `pause`, then `ended`.
@@ -303,17 +303,32 @@ export const media = {
     return playing[0];
   },
 
-  /** Delivers the element's source: `loadedmetadata`, then `canplay`. */
+  /**
+   * Delivers the element's source: `durationchange`, `loadedmetadata`, `loadeddata`, then
+   * `canplay`. Finishes a source that `arrivePartly` started.
+   */
   arrive(el: HTMLMediaElement) {
+    const s = stateOf(el);
+    if (s.readyState < 2) media.arrivePartly(el);
+    s.readyState = 4;
+    fire(el, 'canplay');
+    fire(el, 'canplaythrough');
+  },
+
+  /**
+   * Delivers the start of the source only: `durationchange`, `loadedmetadata` and `loadeddata`,
+   * leaving readyState at HAVE_CURRENT_DATA, as when a download is slow or has stalled. `canplay`
+   * waits for `arrive`.
+   */
+  arrivePartly(el: HTMLMediaElement) {
     const s = stateOf(el);
     const src = el.getAttribute('src') ?? '';
     s.duration = media.durations.get(src) ?? DEFAULT_DURATION;
+    fire(el, 'durationchange');
     s.readyState = 1;
     fire(el, 'loadedmetadata');
-    s.readyState = 4;
+    s.readyState = 2;
     fire(el, 'loadeddata');
-    fire(el, 'canplay');
-    fire(el, 'canplaythrough');
   },
 
   /** Plays to the end of the element's source. */
