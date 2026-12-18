@@ -1,6 +1,7 @@
 import { File as NodeFile } from 'node:buffer';
 import { describe, expect, test, vi } from 'vitest';
-import { getCachedAudioBlob, uploadAudio } from '../../src/lib/audio';
+import { uploadAudio } from '../../src/lib/audio';
+import { audioBlobStoreKeys } from './support/audioBlobStore';
 import type { UploadProgress } from '../../src/lib/media/storageFiles';
 import { remote } from './support/fakeFirestore';
 import { bucket, StorageError } from './support/fakeStorage';
@@ -151,36 +152,16 @@ describe('uploading an audio file', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  test('keeps a local copy of the uploaded file so it plays without downloading', async () => {
+  test('does not keep the uploaded file for playback, since the server stores a re-encoded copy', async () => {
     signIn(UID);
     const file = new NodeFile(['ID3 audio bytes'], 'clip.mp3', { type: 'audio/mpeg' });
-    const { upload, audioId } = startUpload(file as unknown as File);
-
-    expect(await getCachedAudioBlob(audioId)).toBeNull();
-    upload.finish();
-
-    await vi.waitFor(async () => {
-      const cached = await getCachedAudioBlob(audioId);
-      expect(await cached?.text()).toBe('ID3 audio bytes');
-    });
-  });
-
-  test('the upload still succeeds when the local copy cannot be stored', async () => {
-    signIn(UID);
-    // A file IndexedDB can store (jsdom's File cannot be cloned into it at all), so the
-    // injected quota failure is the only thing stopping the local copy.
-    const file = new NodeFile(['ID3 audio bytes'], 'clip.mp3', { type: 'audio/mpeg' });
-    const put = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => {
-      throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
-    });
     const { upload, result, audioId, itemPath } = startUpload(file as unknown as File);
 
     upload.finish();
     remote.seed(itemPath, { id: audioId, status: 'ready', createdAt: 1 });
 
     await expect(result).resolves.toBe(audioId);
-    await vi.waitFor(() => expect(put).toHaveBeenCalledWith(file, audioId));
-    expect(await getCachedAudioBlob(audioId)).toBeNull();
+    expect(await audioBlobStoreKeys()).toEqual([]);
   });
 });
 

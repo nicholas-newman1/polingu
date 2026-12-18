@@ -1,7 +1,8 @@
 /**
  * A learner's audio upload: processAudioUpload validates the pending file, reserves
  * the learner's audio slot and queues transcribeAudio, which checks the length,
- * transcribes the file and moves it into place.
+ * re-encodes the file as a constant-bitrate MP3 (with the real ffmpeg), transcribes it and
+ * stores the MP3 in place of the upload.
  */
 import { describe, expect, test, vi } from 'vitest';
 import { processAudioUpload } from '../../src/triggers/storage/processAudioUpload.js';
@@ -11,7 +12,8 @@ import { createUser, db, installFakes, openai, storage, tasks } from '../support
 import { runObjectFinalized, runTask } from '../support/invoke.js';
 import { installTestClock, utcDate } from '../support/clock.js';
 import { MAX_AUDIO_ITEMS_PER_DAY } from '../../src/shared/rateLimits.js';
-import { makeWav } from '../support/media.js';
+import { makeMp3, makeWav } from '../support/media.js';
+import { parseBuffer } from 'music-metadata';
 
 vi.mock('firebase-admin/app', () => import('../support/sdk.js').then((m) => m.adminApp));
 vi.mock('firebase-admin/firestore', () =>
@@ -217,6 +219,9 @@ describe('processAudioUpload', () => {
 });
 
 describe('transcribeAudio', () => {
+  /** Re-encoding over 10 minutes with the real ffmpeg can take seconds when the suite is busy. */
+  const ENCODES_LONG_AUDIO = 30_000;
+
   const segments = [{ text: 'Dzień dobry.', start: 0, end: 1.2 }];
   const words = [
     { word: 'Dzień', start: 0, end: 0.5 },
@@ -236,13 +241,13 @@ describe('transcribeAudio', () => {
     };
   }
 
-  test('transcribes the upload, moves it into place and marks the item ready', async () => {
+  test('transcribes the upload, stores it re-encoded and marks the item ready', async () => {
     const task = pending(2);
     openai.transcription = { duration: 1.2, segments, words };
 
     await runTask(transcribeAudio, task);
 
-    const finalPath = `audio/users/${learner.uid}/a1/rec.wav`;
+    const finalPath = `audio/users/${learner.uid}/a1/audio.mp3`;
     expect(db.data(itemPath())).toEqual({
       id: 'a1',
       userId: learner.uid,
@@ -261,9 +266,69 @@ describe('transcribeAudio', () => {
         },
       ],
     });
-    expect(storage.file(DEFAULT_BUCKET, finalPath)).toBeDefined();
+    expect(storage.file(DEFAULT_BUCKET, finalPath)?.contentType).toBe('audio/mpeg');
     expect(storage.file(DEFAULT_BUCKET, task.filePath)).toBeUndefined();
     expect(openai.transcriptionRequests[0]).toMatchObject({ file: { name: 'rec.wav' } });
+  });
+
+  test('stores a constant-bitrate MP3 of the whole recording, so browsers seek in it exactly', async () => {
+    openai.transcription = { duration: 2, segments, words };
+
+    await runTask(transcribeAudio, pending(2));
+
+    const stored = storage.file(DEFAULT_BUCKET, `audio/users/${learner.uid}/a1/audio.mp3`)!;
+    const { format } = await parseBuffer(stored.data, { mimeType: 'audio/mpeg' });
+    expect(format).toMatchObject({ codec: 'MPEG 1 Layer 3', codecProfile: 'CBR', bitrate: 128000 });
+    expect(format.duration).toBeCloseTo(2, 1);
+  });
+
+  /** A pending MP3 upload, as processAudioUpload leaves it. */
+  function pendingMp3(data: Buffer) {
+    const filePath = pendingPath('rec.mp3');
+    storage.seed(DEFAULT_BUCKET, filePath, { data, contentType: 'audio/mpeg' });
+    db.seed(itemPath(), { id: 'a1', userId: learner.uid, status: 'processing', duration: 0 });
+    return {
+      userId: learner.uid,
+      audioId: 'a1',
+      fileName: 'rec.mp3',
+      bucket: DEFAULT_BUCKET,
+      filePath,
+    };
+  }
+
+  test('keeps a constant-bitrate MP3 as uploaded, since re-encoding it would only lose quality', async () => {
+    const upload = makeMp3(Array<number>(200).fill(128));
+    openai.transcription = { duration: 5.2, segments, words };
+
+    await runTask(transcribeAudio, pendingMp3(upload));
+
+    const stored = storage.file(DEFAULT_BUCKET, `audio/users/${learner.uid}/a1/audio.mp3`)!;
+    expect(stored.data.equals(upload)).toBe(true);
+    expect(stored.contentType).toBe('audio/mpeg');
+    expect(db.data(itemPath())?.status).toBe('ready');
+  });
+
+  test('re-encodes a variable-bitrate MP3', async () => {
+    const upload = makeMp3([...Array<number>(100).fill(128), ...Array<number>(100).fill(64)]);
+    openai.transcription = { duration: 5.2, segments, words };
+
+    await runTask(transcribeAudio, pendingMp3(upload));
+
+    const stored = storage.file(DEFAULT_BUCKET, `audio/users/${learner.uid}/a1/audio.mp3`)!;
+    const { format } = await parseBuffer(stored.data, { mimeType: 'audio/mpeg' });
+    expect(format).toMatchObject({ codecProfile: 'CBR', bitrate: 128000 });
+    // 200 frames of 1152 samples each.
+    expect(format.duration).toBeCloseTo((200 * 1152) / 44100, 1);
+  });
+
+  test('rejects a file ffmpeg cannot read, before transcribing', async () => {
+    // An admin's upload skips the header check, so this garbage reaches ffmpeg.
+    await expectRejected(
+      pending(0, admin.uid, Buffer.from('definitely not audio')),
+      'Could not read this audio file. It may be corrupt.',
+      admin.uid
+    );
+    expect(openai.transcriptionRequests).toHaveLength(0);
   });
 
   /** A refusal the learner sees: recorded on the item, the upload removed, and not retried. */
@@ -279,11 +344,15 @@ describe('transcribeAudio', () => {
     expect(openai.transcriptionRequests).toHaveLength(0);
   });
 
-  test('accepts a learner’s recording of exactly 10 minutes', async () => {
-    openai.transcription = { duration: 600, segments, words };
-    await runTask(transcribeAudio, pending(600));
-    expect(db.data(itemPath())?.status).toBe('ready');
-  });
+  test(
+    'accepts a learner’s recording of exactly 10 minutes',
+    async () => {
+      openai.transcription = { duration: 600, segments, words };
+      await runTask(transcribeAudio, pending(600));
+      expect(db.data(itemPath())?.status).toBe('ready');
+    },
+    ENCODES_LONG_AUDIO
+  );
 
   test('rejects a learner’s recording whose length cannot be read', async () => {
     await expectRejected(
@@ -298,11 +367,20 @@ describe('transcribeAudio', () => {
     await expectRejected(pending(5), 'Audio too long. Maximum duration is 10 minutes.');
   });
 
-  test('admins can transcribe long recordings', async () => {
-    openai.transcription = { duration: 1800, segments, words };
-    await runTask(transcribeAudio, pending(1800, admin.uid));
-    expect(db.data(itemPath(admin.uid))).toMatchObject({ status: 'ready', duration: 1800 });
-  });
+  test(
+    'admins can transcribe long recordings',
+    async () => {
+      openai.transcription = { duration: 700, segments, words };
+      await runTask(transcribeAudio, pending(700, admin.uid));
+      expect(db.data(itemPath(admin.uid))).toMatchObject({ status: 'ready', duration: 700 });
+
+      // Learners' recordings are cut just past the limit as they are encoded; admins' are not.
+      const stored = storage.file(DEFAULT_BUCKET, `audio/users/${admin.uid}/a1/audio.mp3`)!;
+      const { format } = await parseBuffer(stored.data, { mimeType: 'audio/mpeg' });
+      expect(format.duration).toBeCloseTo(700, 0);
+    },
+    ENCODES_LONG_AUDIO
+  );
 
   test('refuses learners while audio is disabled', async () => {
     db.seed('config/killSwitch', { audioDisabled: true });

@@ -3,8 +3,13 @@ import { db, storage } from '../shared/firebase.js';
 import { openaiApiKey } from '../shared/secrets.js';
 import { isKilled } from '../shared/killSwitch.js';
 import { isAdmin } from '../shared/auth.js';
-import { MAX_DURATION_SECONDS, parseAudioDurationSeconds } from '../shared/userAudio.js';
+import {
+  MAX_DURATION_SECONDS,
+  parseAudioDurationSeconds,
+  storedAudioPath,
+} from '../shared/userAudio.js';
 import { transcribePolishAudio } from '../shared/transcription.js';
+import { toPlayableMp3, UnreadableAudio } from '../shared/reencodeAudio.js';
 
 const MAX_ATTEMPTS = 2;
 
@@ -18,6 +23,21 @@ interface TranscribeTaskData {
 
 /** A refusal shown to the learner as-is; running the task again would not change it. */
 class RejectedUpload extends Error {}
+
+async function playableAudio(buffer: Buffer, userIsAdmin: boolean): Promise<Buffer> {
+  try {
+    // One second over the limit, so Whisper still sees (and rejects) a recording that is too long.
+    const { audio } = await toPlayableMp3(
+      buffer,
+      userIsAdmin ? {} : { maxSeconds: MAX_DURATION_SECONDS + 1 }
+    );
+    return audio;
+  } catch (error) {
+    if (!(error instanceof UnreadableAudio)) throw error;
+    console.warn('Could not re-encode upload:', error.message);
+    throw new RejectedUpload('Could not read this audio file. It may be corrupt.');
+  }
+}
 
 async function assertHeaderDurationAllowed(buffer: Buffer, contentType: string | undefined) {
   const headerDuration = await parseAudioDurationSeconds(buffer, contentType);
@@ -90,14 +110,20 @@ export const transcribeAudio = onTaskDispatched(
       const apiKey = openaiApiKey.value();
       if (!apiKey) throw new RejectedUpload('OpenAI API key not configured');
 
+      // Before Whisper, so a file that can't be played costs no transcription.
+      const playable = await playableAudio(buffer, userIsAdmin);
+
       const { segments, words, duration } = await transcribePolishAudio(buffer, fileName, apiKey);
 
       if (!userIsAdmin && duration > MAX_DURATION_SECONDS) {
         throw new RejectedUpload('Audio too long. Maximum duration is 10 minutes.');
       }
 
-      const finalPath = `audio/users/${userId}/${audioId}/${fileName}`;
-      await file.move(finalPath);
+      const finalPath = storedAudioPath(userId, audioId);
+      await storage
+        .bucket(bucketName)
+        .file(finalPath)
+        .save(playable, { contentType: 'audio/mpeg' });
 
       await audioRef.update({
         duration,
@@ -105,6 +131,8 @@ export const transcribeAudio = onTaskDispatched(
         status: 'ready',
         transcript: segments,
       });
+      // Only now, so a retry after a failed update still finds the upload.
+      await removeUpload();
 
       console.log(
         `Transcription complete for audio ${audioId}: ${segments.length} segments, ${words.length} words, ${duration}s`

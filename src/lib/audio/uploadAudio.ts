@@ -1,6 +1,5 @@
 import { getCurrentUserId } from '../cachedAuth';
 import { uploadPendingAndAwait } from '../media/storageFiles';
-import { cacheAudioBlob } from './audioCache';
 import type { UploadProgress } from '../media/storageFiles';
 
 const MAX_FILE_SIZE = 25 * 1024 * 1024;
@@ -52,9 +51,7 @@ export async function uploadAudio(
     pendingFolder: `audio/users/${userId}/pending`,
     itemCollection: ['users', userId, 'audioItems'],
     timeoutMs: PROCESSING_TIMEOUT,
+    // Not cached for playback here: the server keeps a re-encoded copy, and that is what plays.
     onProgress,
-    onUploaded: (audioId) => {
-      cacheAudioBlob(audioId, file).catch(() => {});
-    },
   });
 }

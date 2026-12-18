@@ -56,3 +56,40 @@ export function makeWav(seconds: number): Buffer {
   header.writeUInt32LE(dataSize, 40);
   return Buffer.concat([header, Buffer.alloc(dataSize, 128)]);
 }
+
+const MPEG1_KBPS = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
+
+/**
+ * An MPEG-1 Layer III stream at 44.1 kHz, mono, one silent frame per entry of `kbps` (each
+ * 26 ms long), so a constant or variable bitrate can be laid out frame by frame. `infoFrame`
+ * puts a Xing header frame first, as encoders do; `id3` an empty ID3v2 tag before that.
+ */
+export function makeMp3(
+  kbps: number[],
+  {
+    id3 = false,
+    infoFrame = false,
+    infoKbps = kbps[0],
+  }: { id3?: boolean; infoFrame?: boolean; infoKbps?: number } = {}
+): Buffer {
+  const frame = (rate: number) => {
+    const index = MPEG1_KBPS.indexOf(rate);
+    if (index <= 0) throw new Error(`No MPEG-1 bitrate of ${rate} kbps`);
+    const data = Buffer.alloc(Math.floor((144 * rate * 1000) / 44100));
+    data.set([0xff, 0xfb, index << 4, 0xc0]);
+    return data;
+  };
+  const parts = kbps.map(frame);
+  if (infoFrame) {
+    const info = frame(infoKbps);
+    info.write('Xing', 4 + 17, 'ascii');
+    parts.unshift(info);
+  }
+  if (id3) {
+    const tag = Buffer.alloc(10 + 20);
+    tag.write('ID3', 0, 'ascii');
+    tag.set([4, 0, 0, 0, 0, 0, 20], 3);
+    parts.unshift(tag);
+  }
+  return Buffer.concat(parts);
+}

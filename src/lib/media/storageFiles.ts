@@ -23,8 +23,6 @@ interface PendingUploadOptions {
   /** How long to wait for the server to finish before giving up. */
   timeoutMs: number;
   onProgress: (progress: UploadProgress) => void;
-  /** Called once the file is uploaded, before the server has processed it. */
-  onUploaded?: (id: string) => void;
 }
 
 /**
@@ -38,7 +36,6 @@ export function uploadPendingAndAwait({
   customMetadata,
   timeoutMs,
   onProgress,
-  onUploaded,
 }: PendingUploadOptions): Promise<string> {
   const id = crypto.randomUUID();
   const uploadTask = uploadBytesResumable(
@@ -60,7 +57,6 @@ export function uploadPendingAndAwait({
       },
       () => {
         onProgress({ status: 'processing' });
-        onUploaded?.(id);
 
         const timeout = setTimeout(() => {
           unsubscribe();

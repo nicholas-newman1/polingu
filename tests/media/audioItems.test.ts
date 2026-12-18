@@ -268,10 +268,11 @@ describe('creating, renaming and deleting', () => {
   test('deleting an item also drops its locally cached audio', async () => {
     signIn(UID);
     server.handle('deleteUserAudio', () => ({ success: true }));
-    await cacheAudioBlob('a', new NodeBlob(['audio']) as unknown as Blob);
+    const path = 'audio/users/u/a/audio.mp3';
+    await cacheAudioBlob('a', path, new NodeBlob(['audio']) as unknown as Blob);
 
     await deleteUserAudio('a');
 
-    expect(await getCachedAudioBlob('a')).toBeNull();
+    expect(await getCachedAudioBlob('a', path)).toBeNull();
   });
 });

@@ -854,6 +854,19 @@ describe('buffering and offline playback', () => {
     expect(storageServer.requested).not.toContain(trackPath('t1'));
   });
 
+  test('a copy kept on the device of a file the server has since replaced is downloaded again', async () => {
+    freezeClock();
+    await seedLibrary({ tracks: LIBRARY });
+    await cacheAudioBlobFor('t1', 'original upload', 'audio/users/u/t1/Lekcja.mp3');
+    renderApp();
+    await waitUntil(() => screen.getByText(NEWS));
+
+    await tapTrack(NEWS);
+
+    expect(playing()).toBe(trackUrl('t1'));
+    expect(storageServer.requested).toContain(trackPath('t1'));
+  });
+
   test('a downloaded track is kept on the device for next time', async () => {
     vi.stubGlobal(
       'fetch',

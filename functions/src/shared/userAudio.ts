@@ -6,6 +6,10 @@ export const MAX_DURATION_SECONDS = 600;
 const MAX_ITEMS_REGULAR = 1;
 export const MAX_TEXT_CHARS_USER = 2000;
 
+/** Where an uploaded item's audio is kept once ready: the upload, re-encoded (reencodeAudio.ts). */
+export const storedAudioPath = (userId: string, audioId: string) =>
+  `audio/users/${userId}/${audioId}/audio.mp3`;
+
 // Mirrors the client-side check in src/lib/audio/uploadAudio.ts; functions can't import app code.
 // fallow-ignore-next-line code-duplication
 const ACCEPTED_CONTENT_TYPES = new Set([

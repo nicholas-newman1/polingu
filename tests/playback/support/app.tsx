@@ -326,8 +326,12 @@ async function withBlobStore<T>(
 
 export const clearAudioBlobCache = () => withBlobStore('readwrite', (store) => store.clear());
 
-export const cacheAudioBlobFor = (audioId: string, content = 'audio-bytes') =>
-  withBlobStore('readwrite', (store) => store.put(content, audioId));
+/** Keeps a copy of a track on the device, as downloaded from `storagePath` (its current file). */
+export const cacheAudioBlobFor = (
+  audioId: string,
+  content = 'audio-bytes',
+  storagePath = trackPath(audioId)
+) => withBlobStore('readwrite', (store) => store.put({ storagePath, blob: content }, audioId));
 
 export const cachedAudioBlobKeys = () =>
   withBlobStore('readonly', (store) => store.getAllKeys()) as Promise<string[]>;

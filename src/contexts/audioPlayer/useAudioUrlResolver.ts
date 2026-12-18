@@ -17,13 +17,14 @@ export function useAudioUrlResolver(activeUrlRef: RefObject<string | null>) {
 
   return useCallback(
     async (audioId: string, storagePath: string): Promise<string> => {
-      const existingBlobUrl = blobUrls.get(audioId);
+      // Keyed by path, so a file the server replaced is fetched again.
+      const existingBlobUrl = blobUrls.get(storagePath);
       if (existingBlobUrl) return existingBlobUrl;
 
-      const cachedBlob = await getCachedAudioBlob(audioId);
+      const cachedBlob = await getCachedAudioBlob(audioId, storagePath);
       if (cachedBlob) {
         const blobUrl = URL.createObjectURL(cachedBlob);
-        blobUrls.set(audioId, blobUrl, activeUrlRef.current);
+        blobUrls.set(storagePath, blobUrl, activeUrlRef.current);
         return blobUrl;
       }
 
@@ -33,7 +34,7 @@ export function useAudioUrlResolver(activeUrlRef: RefObject<string | null>) {
 
       fetch(signedUrl)
         .then((res) => res.blob())
-        .then((blob) => cacheAudioBlob(audioId, blob))
+        .then((blob) => cacheAudioBlob(audioId, storagePath, blob))
         .catch(() => {});
 
       return signedUrl;
