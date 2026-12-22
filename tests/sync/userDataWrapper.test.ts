@@ -11,6 +11,7 @@ import { userDb } from '../../src/lib/offlineDb/userDb';
 import { loadSentenceTags } from '../../src/lib/storage/sentenceTags';
 import { remote } from './support/fakeFirestore';
 import { freezeTime, network, setTime, setupSyncTests, signIn, userPath } from './support/harness';
+import { failTokenRefresh, restoreTokenRefresh } from '../fakes/firebase';
 
 vi.mock('firebase/firestore', () => import('./support/fakeFirestore'));
 
@@ -454,6 +455,21 @@ describe('daily session counters across devices', () => {
     await expect(
       saveUserData('vocabularyReviewSession-pl-en', session('2026-11-26', [1], [1]))
     ).rejects.toThrow();
+    expect(await syncAllPendingToFirestore()).toBe(1);
+    expect(remote.get(sessionPath)).toEqual(session('2026-11-26', [1], [1]));
+  });
+
+  // The SDK never settles a transaction whose token refresh fails, so it must not start.
+  test('a session save fails, and is retried later, when the sign-in token cannot be refreshed', async () => {
+    signIn(UID);
+    failTokenRefresh();
+
+    await expect(
+      saveUserData('vocabularyReviewSession-pl-en', session('2026-11-26', [1], [1]))
+    ).rejects.toMatchObject({ code: 'auth/network-request-failed' });
+    expect(remote.callsTo('runTransaction')).toEqual([]);
+
+    restoreTokenRefresh();
     expect(await syncAllPendingToFirestore()).toBe(1);
     expect(remote.get(sessionPath)).toEqual(session('2026-11-26', [1], [1]));
   });

@@ -5,7 +5,6 @@ import {
   deleteDoc,
   getDocs,
   getDocsFromServer,
-  runTransaction,
   writeBatch,
   type DocumentData,
   type QuerySnapshot,
@@ -19,6 +18,7 @@ import {
 } from '../offlineDb/pendingWrites';
 import { getCurrentUserId } from '../cachedAuth';
 import { stripUndefinedDeep } from './firestoreUtils';
+import { runUserTransaction } from './runUserTransaction';
 import type { Card as FSRSCard } from 'ts-fsrs';
 
 /**
@@ -238,7 +238,7 @@ export function createReviewSubcollectionStorage<TCard extends ReviewCardData>(
         }
 
         const localRatedAt = lastRatedAt(row.data);
-        const serverWins = await runTransaction(db, async (tx) => {
+        const serverWins = await runUserTransaction(async (tx) => {
           const snap = await tx.get(ref);
           if (snap.exists() && lastRatedAt(snap.data()) > localRatedAt) return true;
           tx.set(ref, row.data as object);

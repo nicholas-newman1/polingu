@@ -14,6 +14,7 @@ import {
   userPath,
 } from './support/harness';
 import { declensionStorage, vocabularyStorage } from '../../src/lib/storage/reviewDeckStorage';
+import { failTokenRefresh, restoreTokenRefresh } from '../fakes/firebase';
 
 vi.mock('firebase/firestore', () => import('./support/fakeFirestore'));
 
@@ -400,6 +401,26 @@ describe('pushing pending reviews (conflicts with other devices)', () => {
     await storage().syncPendingCards();
     expect(Object.keys(remote.list(cardsPath))).toHaveLength(1);
 
+    await storage().syncPendingCards();
+    expect(Object.keys(remote.list(cardsPath)).sort()).toEqual(['1', '2']);
+  });
+
+  // The SDK never settles a transaction whose token refresh fails, so it must not start.
+  test('a sign-in token that cannot be refreshed leaves the cards pending for the next sync', async () => {
+    signIn(UID);
+    network.goOffline();
+    await storage().saveCardsDiff(null, {
+      1: card(1, '2026-11-20T10:00:00Z'),
+      2: card(2, '2026-11-20T10:00:00Z'),
+    });
+    network.goOnline();
+    failTokenRefresh();
+
+    await storage().syncPendingCards();
+    expect(remote.callsTo('runTransaction')).toEqual([]);
+    expect(remote.list(cardsPath)).toEqual({});
+
+    restoreTokenRefresh();
     await storage().syncPendingCards();
     expect(Object.keys(remote.list(cardsPath)).sort()).toEqual(['1', '2']);
   });

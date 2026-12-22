@@ -8,12 +8,13 @@
  * - REFRESH: Background-refresh all cached data from Firestore after initial load
  */
 
-import { deleteDoc, doc, getDoc, runTransaction, setDoc } from 'firebase/firestore';
+import { deleteDoc, doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { userDb } from './userDb';
 import { getCurrentUserId } from '../cachedAuth';
 import { REVIEW_SESSION_DOC_PATHS } from '../storage/reviewDeckDocs';
 import { stripUndefinedDeep } from '../storage/firestoreUtils';
+import { runUserTransaction } from '../storage/runUserTransaction';
 import { mergeSessionDocs } from '../reviewSession/sessionLists';
 import {
   markSyncedIfUnchanged,
@@ -54,7 +55,7 @@ export async function cleanupLegacyReviewUserDataRows(): Promise<void> {
  */
 async function writeSessionData(userId: string, docPath: string, data: unknown): Promise<unknown> {
   const docRef = doc(db, 'users', userId, 'data', docPath);
-  return runTransaction(db, async (tx) => {
+  return runUserTransaction(async (tx) => {
     const snap = await tx.get(docRef);
     const merged = snap.exists() ? mergeSessionDocs(snap.data(), data) : data;
     tx.set(docRef, merged as object);
