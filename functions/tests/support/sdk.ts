@@ -111,6 +111,8 @@ class FakeOpenAIState {
   /** API keys passed to `new OpenAI(...)`, in order. */
   readonly apiKeys: string[] = [];
   readonly chatRequests: ChatParams[] = [];
+  /** The client options (timeout, maxRetries) given with each chat request. */
+  readonly chatOptions: unknown[] = [];
   readonly transcriptionRequests: Array<Record<string, unknown>> = [];
   private replies: ChatReply[] = [];
   private fallback: ((params: ChatParams) => ChatReply) | null = null;
@@ -126,8 +128,9 @@ class FakeOpenAIState {
     this.fallback = fn;
   }
 
-  async chat(params: ChatParams) {
+  async chat(params: ChatParams, options?: unknown) {
     this.chatRequests.push(params);
+    this.chatOptions.push(options);
     const reply = this.replies.length ? this.replies.shift()! : this.fallback?.(params);
     if (reply === undefined) throw new Error('FakeOpenAI: no scripted chat reply');
     if (reply instanceof Error) throw reply;
@@ -143,6 +146,7 @@ class FakeOpenAIState {
   reset() {
     this.apiKeys.length = 0;
     this.chatRequests.length = 0;
+    this.chatOptions.length = 0;
     this.transcriptionRequests.length = 0;
     this.replies = [];
     this.fallback = null;
@@ -153,7 +157,11 @@ class FakeOpenAIState {
 export const openai = new FakeOpenAIState();
 
 class FakeOpenAIClient {
-  chat = { completions: { create: (params: ChatParams) => openai.chat(params) } };
+  chat = {
+    completions: {
+      create: (params: ChatParams, options?: unknown) => openai.chat(params, options),
+    },
+  };
   audio = {
     transcriptions: { create: (params: Record<string, unknown>) => openai.transcribe(params) },
   };

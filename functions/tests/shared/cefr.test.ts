@@ -61,8 +61,28 @@ describe('assessSentenceCEFR', () => {
     expect(openai.apiKeys).toEqual(['sk-123']);
   });
 
-  test('returns null instead of throwing when the API fails', async () => {
-    openai.replyWith(new Error('500'));
+  test.each([
+    ['a failed request', new Error('500')],
+    ['an unusable answer', 'I think B1'],
+  ])('asks once more after %s', async (_case, reply) => {
+    openai.replyWith(reply, 'A2');
+    expect(await assessSentenceCEFR('Zdanie.', 'sk-123')).toBe('A2');
+  });
+
+  test('returns null instead of throwing when both attempts fail', async () => {
+    openai.replyWith(new Error('500'), new Error('500'));
     expect(await assessSentenceCEFR('Zdanie.', 'sk-123')).toBeNull();
+    expect(openai.chatRequests).toHaveLength(2);
+  });
+
+  test('gives up in time to level four sentences within a trigger’s minute', async () => {
+    openai.replyAlways(() => new Error('timed out'));
+    await assessSentenceCEFR('Zdanie.', 'sk-123');
+
+    const options = openai.chatOptions as Array<{ timeout: number; maxRetries: number }>;
+    const longest = options.reduce((sum, o) => sum + o.timeout * (1 + o.maxRetries), 0);
+    expect(longest * 4).toBeLessThan(60_000);
+    // The client may wait up to a minute before a retry of its own.
+    expect(options.every((o) => o.maxRetries === 0)).toBe(true);
   });
 });
