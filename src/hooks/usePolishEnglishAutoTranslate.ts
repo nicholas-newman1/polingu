@@ -18,6 +18,13 @@ async function translateText(
   }
 }
 
+function without<K>(keys: Set<K>, key: K): Set<K> {
+  if (!keys.has(key)) return keys;
+  const next = new Set(keys);
+  next.delete(key);
+  return next;
+}
+
 interface DirectionOptions<K extends TranslationKey> {
   targetLang: 'EN' | 'PL';
   vocabulary?: boolean;
@@ -39,6 +46,8 @@ function useTranslateIntoEmptyField<K extends TranslationKey>({
 }: DirectionOptions<K>) {
   const timeouts = useRef<Map<K, ReturnType<typeof setTimeout>>>(new Map());
   const [translatingKeys, setTranslatingKeys] = useState<Set<K>>(new Set());
+  // Keys whose translation is waiting for the debounce or running.
+  const [pendingKeys, setPendingKeys] = useState<Set<K>>(new Set());
 
   const latest = useRef({ getTargetValue, onTranslated });
   useEffect(() => {
@@ -79,12 +88,8 @@ function useTranslateIntoEmptyField<K extends TranslationKey>({
       const isCurrent = () =>
         generation.current === startGeneration && sequences.current.get(key) === sequence;
 
-      setTranslatingKeys((prev) => {
-        if (!prev.has(key)) return prev;
-        const next = new Set(prev);
-        next.delete(key);
-        return next;
-      });
+      setTranslatingKeys((prev) => without(prev, key));
+      setPendingKeys((prev) => without(prev, key));
 
       // Emptying the source leaves an auto-filled counterpart replaceable by the next text.
       const trimmed = sourceText.trim();
@@ -99,10 +104,10 @@ function useTranslateIntoEmptyField<K extends TranslationKey>({
         if (!isCurrent()) return;
         timeouts.current.delete(key);
 
-        if ((latest.current.getTargetValue(key) ?? '').trim() !== targetBefore) return;
-
-        setTranslatingKeys((prev) => new Set(prev).add(key));
         try {
+          if ((latest.current.getTargetValue(key) ?? '').trim() !== targetBefore) return;
+
+          setTranslatingKeys((prev) => new Set(prev).add(key));
           const translated = await translateText(trimmed, targetLang, vocabulary);
           if (!translated) return;
 
@@ -118,16 +123,14 @@ function useTranslateIntoEmptyField<K extends TranslationKey>({
           latest.current.onTranslated(key, translated);
         } finally {
           if (isCurrent()) {
-            setTranslatingKeys((prev) => {
-              const next = new Set(prev);
-              next.delete(key);
-              return next;
-            });
+            setTranslatingKeys((prev) => without(prev, key));
+            setPendingKeys((prev) => without(prev, key));
           }
         }
       }, TRANSLATION_DEBOUNCE_MS);
 
       timeouts.current.set(key, timeout);
+      setPendingKeys((prev) => new Set(prev).add(key));
     },
     [canWrite, targetLang, vocabulary]
   );
@@ -146,9 +149,12 @@ function useTranslateIntoEmptyField<K extends TranslationKey>({
     autoFilled.current.clear();
     sequences.current.clear();
     setTranslatingKeys(new Set());
+    setPendingKeys(new Set());
   }, []);
 
-  return { scheduleTranslation, closeReplacementWindow, isTranslating, cancelAll };
+  const isPending = pendingKeys.size > 0;
+
+  return { scheduleTranslation, closeReplacementWindow, isTranslating, isPending, cancelAll };
 }
 
 interface AutoTranslateOptions<K extends TranslationKey> {
@@ -199,6 +205,8 @@ export function usePolishEnglishAutoTranslate<K extends TranslationKey>({
     handleEnglishBlur: toPolish.closeReplacementWindow,
     isTranslatingEnglish: toEnglish.isTranslating,
     isTranslatingPolish: toPolish.isTranslating,
+    /** Whether any field may still be filled in, counting the wait for typing to stop. */
+    isPending: toEnglish.isPending || toPolish.isPending,
     cancelAll,
   };
 }

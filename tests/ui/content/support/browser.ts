@@ -162,6 +162,7 @@ Object.defineProperty(window.navigator, 'storage', {
 });
 
 export function installBrowserStubs() {
+  Element.prototype.scrollIntoView = vi.fn();
   screenSize.width = 1280;
   screenSize.coarsePointer = false;
   visualViewport = new FakeVisualViewport();

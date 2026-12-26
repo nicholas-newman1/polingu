@@ -104,6 +104,27 @@ describe('usePolishEnglishAutoTranslate', () => {
     expect(vi.mocked(translate).mock.calls.map(([text]) => text)).toEqual(['kot']);
   });
 
+  test('is pending from the first keystroke until the translation lands, fails or is not needed', async () => {
+    const requests = answerByHand();
+    const h = renderPair();
+    expect(h.pair().isPending).toBe(false);
+    h.typePolish('kot');
+    expect(h.pair().isPending).toBe(true);
+    await h.pause();
+    expect(h.pair().isPending).toBe(true);
+    await requests.answer(0, 'cat');
+    expect(h.pair().isPending).toBe(false);
+
+    h.typePolish('koty');
+    await h.pause();
+    await requests.fail(1);
+    expect(h.pair().isPending).toBe(false);
+
+    h.typePolish('kotek');
+    h.typePolish('');
+    expect(h.pair().isPending).toBe(false);
+  });
+
   test('never overwrites English the learner wrote', async () => {
     const h = renderPair();
     h.row(0).english = 'my cat';

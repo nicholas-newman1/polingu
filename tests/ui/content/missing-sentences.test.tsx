@@ -10,7 +10,7 @@ import {
 } from './support/app';
 import { seedCustom, serverItems, word } from './support/data';
 import { remote } from './support/firestore';
-import { choose, columnValues, findSnackbar, press, type } from './support/ui';
+import { choose, columnValues, findSnackbar, press, settle, type } from './support/ui';
 
 vi.mock('firebase/firestore', () => import('./support/firestore'));
 vi.mock('firebase/functions', () => import('./support/functions'));
@@ -110,6 +110,8 @@ describe('Missing sentences', () => {
     draft('robić / zrobić');
 
     const pair = await card('robić / zrobić');
+    // The card opens above the table, out of sight of the row it was picked from.
+    expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts).toEqual([pair]);
     expect(await within(pair).findAllByText('(zrobić)')).toHaveLength(2);
     await press(within(pair).getByRole('button', { name: 'Save (4)' }));
     await waitFor(() => expect(saved(4)).toHaveLength(4));
@@ -168,6 +170,41 @@ describe('Missing sentences', () => {
     expect(saved(2)).toMatchObject([elsewhere, { polish: 'pies 1.' }, { polish: 'pies 2.' }]);
   });
 
+  test('an own word is written once, so nothing added meanwhile is overwritten', async () => {
+    draftService();
+    await openPage();
+    draft('kawa');
+    await press(await within(await card('kawa')).findByRole('button', { name: 'Save (2)' }));
+    await findSnackbar('Sentences saved for "kawa"');
+    await act(quiesce);
+    expect(remote.callsTo('updateDoc', 'setDoc').filter((c) => c.includes('kawa'))).toEqual([]);
+    expect(remote.callsTo('updateDoc', 'setDoc').filter((c) => c.includes('custom_1'))).toEqual([]);
+  });
+
+  test('Save waits for the English to follow a change to the Polish', async () => {
+    draftService();
+    callables.set<{ text: string }>('translate', ({ text }) => ({
+      translatedText: `EN(${text})`,
+      charsUsedToday: 1,
+      resetTime: '',
+    }));
+    await openPage();
+    draft('kot');
+    const kot = await card('kot');
+    await within(kot).findByText('kot 1.');
+    fireEvent.click(within(kot).getByRole('button', { name: 'Write my own' }));
+    const polish = within(kot).getByRole('textbox', { name: 'Polish' });
+    const english = within(kot).getByRole('textbox', { name: 'English' });
+    type(polish, 'Kot je.');
+    await waitFor(() => expect(english).toHaveValue('EN(Kot je.)'));
+
+    type(polish, 'Kot je rybę.');
+    expect(within(kot).getByRole('button', { name: 'Save (3)' })).toBeDisabled();
+    await press(within(kot).getByRole('button', { name: 'Save (3)' }));
+    await waitFor(() => expect(saved(1)).toHaveLength(3));
+    expect((saved(1) as unknown[])[2]).toMatchObject({ english: 'EN(Kot je rybę.)' });
+  });
+
   test('a refused save keeps the card and its drafts', async () => {
     draftService();
     await openPage();
@@ -209,6 +246,51 @@ describe('Missing sentences', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Draft next 2' }));
     expect(await card('pies')).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'kot' })).toBeNull();
+  });
+
+  test('a sync that began before a save does not bring the word back', async () => {
+    draftService();
+    await openPage();
+    draft('kot');
+    const save = await within(await card('kot')).findByRole('button', { name: 'Save (2)' });
+    // The sync reads the four built-in collections; hold them until after the save.
+    const holds = Array.from({ length: 4 }, () => remote.hold('getDocs'));
+    act(() => void window.dispatchEvent(new Event('focus')));
+    await settle(100);
+    await press(save);
+    await findSnackbar('Sentences saved for "kot"');
+    await act(async () => {
+      holds.forEach((hold) => hold.release());
+      await quiesce();
+    });
+    expect(columnValues('Polish')).toEqual(['pies', 'kawa']);
+  });
+
+  test('the last words stay open until dealt with, even once they have sentences', async () => {
+    draftService();
+    await openPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Draft next 3' }));
+    await within(await card('kot')).findByText('kot 1.');
+    expect(screen.getByText('No more words to draft')).toBeInTheDocument();
+    expect(screen.queryByText('No words match your filters')).toBeNull();
+
+    const elsewhere = [{ id: 'e9', polish: 'x', english: 'y' }];
+    for (const id of [1, 2]) {
+      remote.seed(`vocabulary/${id}`, { ...remote.get(`vocabulary/${id}`), examples: elsewhere });
+    }
+    seedCustom(ADMIN.uid, 'customVocabulary', [
+      word('custom_1', 'kawa', 'coffee', { examples: elsewhere }),
+    ]);
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+      await quiesce();
+    });
+    expect(await screen.findByText(/^0 built-in and 0 of your own words/)).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'kot' })).toBeInTheDocument();
+    for (const polish of ['kot', 'pies', 'kawa']) {
+      fireEvent.click(within(await card(polish)).getByRole('button', { name: 'Skip' }));
+    }
+    expect(screen.getByText('Every vocabulary card has an example sentence.')).toBeInTheDocument();
   });
 
   test('a background sync neither redrafts a word nor loses its drafts', async () => {

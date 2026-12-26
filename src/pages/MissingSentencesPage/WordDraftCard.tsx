@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { Box, Button, Skeleton, Stack, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
@@ -11,11 +11,9 @@ import { useGeneratedExamples } from '../../hooks/useGeneratedExamples';
 import { toExampleSentences } from '../../lib/generateExample';
 import { polishForms } from '../../lib/utils/aspectPairs';
 import type { ExampleSentence, VocabularyWord } from '../../types/vocabulary';
-import { InlineTranslation } from '../AdminContentPage/InlineTranslation';
 
-/** Two sentences for a word; one or two for each aspect of a verb card. */
-const SENTENCES_PER_WORD = 2;
-const SENTENCES_PER_PAIR = 4;
+/** For each form the card holds, so a verb card gets up to two for each aspect. */
+const SENTENCES_PER_FORM = 2;
 
 const Card = styled(Box)(({ theme }) => ({
   display: 'flex',
@@ -36,16 +34,18 @@ const Actions = styled(Box)(({ theme }) => ({
 interface WordDraftCardProps {
   /** Must keep its identity while the card is shown: a new object drafts new sentences. */
   word: VocabularyWord;
+  /** Scrolls to the card when it appears, for a word picked further down the page. */
+  scrollTo: boolean;
   /** Stores the sentences. The page removes the card once they are saved. */
   onSave: (word: VocabularyWord, sentences: ExampleSentence[]) => Promise<void>;
   onSkip: (word: VocabularyWord) => void;
 }
 
 /** Drafts example sentences for one word as soon as it is shown, to pick from, edit and save. */
-export function WordDraftCard({ word, onSave, onSkip }: WordDraftCardProps) {
+export function WordDraftCard({ word, scrollTo, onSave, onSkip }: WordDraftCardProps) {
   const drafts = useGeneratedExamples({
     errorMessage: 'Failed to draft sentences. Please try again.',
-    limit: polishForms(word.polish).length > 1 ? SENTENCES_PER_PAIR : SENTENCES_PER_WORD,
+    limit: polishForms(word.polish).length * SENTENCES_PER_FORM,
   });
   const { generate } = drafts;
   const form = useForm<ExampleRowsFormValues>({ defaultValues: { examples: [] } });
@@ -64,6 +64,11 @@ export function WordDraftCard({ word, onSave, onSkip }: WordDraftCardProps) {
 
   useEffect(draftSentences, [draftSentences]);
 
+  const cardRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (scrollTo) cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [scrollTo]);
+
   const editDraft = (index: number) => {
     rows.append(toExampleSentences([drafts.items[index]]));
     drafts.remove(index);
@@ -75,8 +80,10 @@ export function WordDraftCard({ word, onSave, onSkip }: WordDraftCardProps) {
     english: english.trim(),
   }));
   const complete = filled.filter((ex) => ex.polish && ex.english);
-  // Saving removes the card, so it waits for the other half of a sentence being written.
-  const halfWritten = filled.some((ex) => Boolean(ex.polish) !== Boolean(ex.english));
+  // Saving removes the card, so it waits for a sentence that is half written or whose
+  // translation is still to follow a change.
+  const unfinished =
+    rows.translation.isPending || filled.some((ex) => Boolean(ex.polish) !== Boolean(ex.english));
   const count = drafts.selected.size + complete.length;
 
   const save = async () => {
@@ -89,8 +96,13 @@ export function WordDraftCard({ word, onSave, onSkip }: WordDraftCardProps) {
   };
 
   return (
-    <Card role="group" aria-label={word.polish}>
-      <InlineTranslation primary={word.polish} secondary={word.english} />
+    <Card ref={cardRef} role="group" aria-label={word.polish}>
+      <Typography fontWeight={500}>
+        {word.polish}{' '}
+        <Typography component="span" color="text.secondary">
+          — {word.english}
+        </Typography>
+      </Typography>
 
       {drafts.isGenerating && (
         <Stack spacing={1} aria-label="drafting sentences">
@@ -118,7 +130,7 @@ export function WordDraftCard({ word, onSave, onSkip }: WordDraftCardProps) {
           size="small"
           variant="contained"
           onClick={() => void save()}
-          disabled={saving || drafts.isGenerating || halfWritten || count === 0}
+          disabled={saving || drafts.isGenerating || unfinished || count === 0}
         >
           Save ({count})
         </Button>

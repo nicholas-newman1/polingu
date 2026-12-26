@@ -19,7 +19,7 @@ import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import { styled } from '../../lib/styled';
 import { useAuthContext } from '../../contexts/AuthContext';
 import { useSnackbar } from '../../contexts/SnackbarContext';
-import { useCustomItemWrites } from '../../hooks/useCustomItemWrites';
+import { useAddVocabularyExamples } from '../../hooks/useAddVocabularyExamples';
 import { useReviewDataLoading, useVocabulary } from '../../hooks/useReviewData';
 import { useSaveError } from '../../hooks/useSaveError';
 import { MetaChip, PrimaryCell } from '../../components/CustomItemPage';
@@ -31,8 +31,7 @@ import {
 } from '../../components/CustomItemPage/styles';
 import { usePagination } from '../../components/CustomItemPage/usePagination';
 import { renderSelectOptions } from '../../components/selectOptions';
-import { customVocabularyStorage } from '../../lib/storage/customVocabulary';
-import { addVocabularyExamples, hasExampleSentence } from '../../lib/storage/vocabularyExamples';
+import { hasExampleSentence } from '../../lib/storage/vocabularyExamples';
 import capitalize from '../../lib/utils/capitalize';
 import { foldForSearch, matchesSearch } from '../../lib/utils/foldForSearch';
 import { PARTS_OF_SPEECH, type ExampleSentence, type VocabularyWord } from '../../types/vocabulary';
@@ -79,10 +78,11 @@ interface WordTableProps {
   skipped: ReadonlySet<string>;
   /** Changes with the filters, to go back to the first page. */
   resetKey: string;
+  emptyMessage: string;
   onDraft: (word: VocabularyWord) => void;
 }
 
-function WordTable({ words, skipped, resetKey, onDraft }: WordTableProps) {
+function WordTable({ words, skipped, resetKey, emptyMessage, onDraft }: WordTableProps) {
   const { paginatedItems, ...pagination } = usePagination(words, resetKey);
 
   return (
@@ -123,7 +123,7 @@ function WordTable({ words, skipped, resetKey, onDraft }: WordTableProps) {
             {words.length === 0 && (
               <TableRow>
                 <TableCell colSpan={5} align="center" sx={{ py: 4 }}>
-                  <Typography color="text.secondary">No words match your filters</Typography>
+                  <Typography color="text.secondary">{emptyMessage}</Typography>
                 </TableCell>
               </TableRow>
             )}
@@ -147,8 +147,8 @@ function WordTable({ words, skipped, resetKey, onDraft }: WordTableProps) {
 export function MissingSentencesPage() {
   const { isAdmin } = useAuthContext();
   const loading = useReviewDataLoading();
-  const { systemWords, customWords, setSystemWords, setCustomWords } = useVocabulary();
-  const customWrites = useCustomItemWrites(customVocabularyStorage, setCustomWords);
+  const { systemWords, customWords } = useVocabulary();
+  const addExamples = useAddVocabularyExamples();
   const { showSnackbar } = useSnackbar();
   const showSaveError = useSaveError();
 
@@ -157,6 +157,8 @@ export function MissingSentencesPage() {
   const [type, setType] = useState('');
   /** The words being drafted, as they were when added, so a background sync doesn't redraft them. */
   const [batch, setBatch] = useState<VocabularyWord[]>([]);
+  /** The word last picked from the table, whose card appears above it. */
+  const [picked, setPicked] = useState<string | null>(null);
   /** Kept out of the list even if a sync that started before the save brings the old word back. */
   const [saved, setSaved] = useState<ReadonlySet<string>>(new Set());
   const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
@@ -191,6 +193,8 @@ export function MissingSentencesPage() {
       matchesSearch(query, word.polish, word.english)
   );
   const nextWords = waiting.filter((word) => !skipped.has(keyOf(word))).slice(0, BATCH_SIZE);
+  const filtered = Boolean(query || source || type);
+  const allDone = missing.length === 0 && batch.length === 0;
   const builtInCount = missing.filter((word) => !word.isCustom).length;
 
   const removeFromBatch = (word: VocabularyWord) =>
@@ -203,15 +207,7 @@ export function MissingSentencesPage() {
 
   const handleSave = async (word: VocabularyWord, sentences: ExampleSentence[]) => {
     try {
-      const examples = await addVocabularyExamples(word, sentences);
-      if (word.isCustom) {
-        // Already on the server; this brings the word's offline copy and the list up to date.
-        await customWrites.update(keyOf(word), { examples });
-      } else {
-        setSystemWords((words) =>
-          words.map((other) => (other.id === word.id ? { ...other, examples } : other))
-        );
-      }
+      await addExamples(word, sentences);
     } catch (e) {
       showSaveError(e);
       return;
@@ -224,12 +220,12 @@ export function MissingSentencesPage() {
   return (
     <PageContainer>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        {missing.length === 0
+        {allDone
           ? 'Every vocabulary card has an example sentence.'
           : `${builtInCount} built-in and ${missing.length - builtInCount} of your own words have no example sentences. Saved sentences also become sentence cards; those of built-in words are added for every learner.`}
       </Typography>
 
-      {missing.length > 0 && (
+      {!allDone && (
         <>
           <FiltersRow>
             <SearchField
@@ -262,6 +258,7 @@ export function MissingSentencesPage() {
               <WordDraftCard
                 key={keyOf(word)}
                 word={word}
+                scrollTo={picked === keyOf(word)}
                 onSave={handleSave}
                 onSkip={handleSkip}
               />
@@ -272,7 +269,11 @@ export function MissingSentencesPage() {
             words={waiting}
             skipped={skipped}
             resetKey={JSON.stringify([search, source, type])}
-            onDraft={(word) => setBatch((current) => [...current, word])}
+            emptyMessage={filtered ? 'No words match your filters' : 'No more words to draft'}
+            onDraft={(word) => {
+              setBatch((current) => [...current, word]);
+              setPicked(keyOf(word));
+            }}
           />
         </>
       )}
