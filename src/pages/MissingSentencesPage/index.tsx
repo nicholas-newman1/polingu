@@ -1,9 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Navigate } from 'react-router-dom';
 import {
   Box,
   Button,
-  CircularProgress,
   InputLabel,
   Select,
   Stack,
@@ -17,11 +15,11 @@ import {
 } from '@mui/material';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import { styled } from '../../lib/styled';
-import { useAuthContext } from '../../contexts/AuthContext';
 import { useSnackbar } from '../../contexts/SnackbarContext';
 import { useAddVocabularyExamples } from '../../hooks/useAddVocabularyExamples';
 import { useReviewDataLoading, useVocabulary } from '../../hooks/useReviewData';
 import { useSaveError } from '../../hooks/useSaveError';
+import { PageLoading } from '../../components/PageLoading';
 import { MetaChip, PrimaryCell } from '../../components/CustomItemPage';
 import {
   FilterSelect,
@@ -145,7 +143,6 @@ function WordTable({ words, skipped, resetKey, emptyMessage, onDraft }: WordTabl
 
 /** Admin page: drafts example sentences for the vocabulary cards that have none. */
 export function MissingSentencesPage() {
-  const { isAdmin } = useAuthContext();
   const loading = useReviewDataLoading();
   const { systemWords, customWords } = useVocabulary();
   const addExamples = useAddVocabularyExamples();
@@ -171,17 +168,7 @@ export function MissingSentencesPage() {
     [systemWords, customWords, saved]
   );
 
-  if (!isAdmin) {
-    return <Navigate to="/dashboard" replace />;
-  }
-
-  if (loading) {
-    return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
-        <CircularProgress sx={{ color: 'text.disabled' }} />
-      </Box>
-    );
-  }
+  if (loading) return <PageLoading />;
 
   const inBatch = new Set(batch.map(keyOf));
   const query = foldForSearch(search);

@@ -112,6 +112,7 @@ function renderSentence({ deck = {}, signedIn = true }: { deck?: Deck; signedIn?
           user: null as unknown as User,
           loading: false,
           isAdmin: false,
+          checkingAdmin: false,
           signInWithGoogle: async () => {},
           signOut: async () => {},
         }}

@@ -10,6 +10,7 @@ import { CheatSheetProvider } from './contexts/CheatSheetContext';
 import { SnackbarProvider } from './contexts/SnackbarContext';
 import { ReviewDataProvider } from './contexts/review';
 import { AuthGate } from './components/AuthGate';
+import { AdminRoute } from './components/AdminRoute';
 import { SignIn } from './components/SignIn';
 import { Layout } from './components/Layout';
 import { AppSnackbar } from './components/AppSnackbar';
@@ -138,22 +139,26 @@ createRoot(document.getElementById('root')!, rootErrorOptions).render(
                                     <Route path="/audio/player" element={<AudioPlayerPage />} />
                                     <Route path="/listen" element={<ListeningHubPage />} />
                                     <Route path="/listen/play" element={<ListeningPlayerPage />} />
-                                    <Route
-                                      path="/admin/generator"
-                                      element={<SentenceGeneratorPage />}
-                                    />
-                                    <Route
-                                      path="/admin/missing-sentences"
-                                      element={<MissingSentencesPage />}
-                                    />
-                                    <Route
-                                      path="/admin/content"
-                                      element={<Navigate to="/admin/content/vocabulary" replace />}
-                                    />
-                                    <Route
-                                      path="/admin/content/:tab"
-                                      element={<AdminContentPage />}
-                                    />
+                                    <Route element={<AdminRoute />}>
+                                      <Route
+                                        path="/admin/generator"
+                                        element={<SentenceGeneratorPage />}
+                                      />
+                                      <Route
+                                        path="/admin/missing-sentences"
+                                        element={<MissingSentencesPage />}
+                                      />
+                                      <Route
+                                        path="/admin/content"
+                                        element={
+                                          <Navigate to="/admin/content/vocabulary" replace />
+                                        }
+                                      />
+                                      <Route
+                                        path="/admin/content/:tab"
+                                        element={<AdminContentPage />}
+                                      />
+                                    </Route>
                                   </Route>
                                   <Route path="*" element={<Navigate to="/dashboard" replace />} />
                                 </Routes>

@@ -23,6 +23,7 @@ import { UserFiltersProvider } from '../../../../src/contexts/UserFiltersContext
 import { AudioPlayerProvider } from '../../../../src/contexts/AudioPlayerContext';
 import { ListeningProvider } from '../../../../src/contexts/ListeningContext';
 import { AuthGate } from '../../../../src/components/AuthGate';
+import { AdminRoute } from '../../../../src/components/AdminRoute';
 import { SignIn } from '../../../../src/components/SignIn';
 import { Layout } from '../../../../src/components/Layout';
 import { AppSnackbar } from '../../../../src/components/AppSnackbar';
@@ -120,22 +121,24 @@ export function App({ route }: { route: string }) {
                                   <Route path="/settings" element={<SettingsPage />} />
                                   <Route path="/library" element={<LibraryPage />} />
                                   <Route path="/reader/:bookId" element={<ReaderPage />} />
-                                  <Route
-                                    path="/admin/generator"
-                                    element={<SentenceGeneratorPage />}
-                                  />
-                                  <Route
-                                    path="/admin/missing-sentences"
-                                    element={<MissingSentencesPage />}
-                                  />
-                                  <Route
-                                    path="/admin/content"
-                                    element={<Navigate to="/admin/content/vocabulary" replace />}
-                                  />
-                                  <Route
-                                    path="/admin/content/:tab"
-                                    element={<AdminContentPage />}
-                                  />
+                                  <Route element={<AdminRoute />}>
+                                    <Route
+                                      path="/admin/generator"
+                                      element={<SentenceGeneratorPage />}
+                                    />
+                                    <Route
+                                      path="/admin/missing-sentences"
+                                      element={<MissingSentencesPage />}
+                                    />
+                                    <Route
+                                      path="/admin/content"
+                                      element={<Navigate to="/admin/content/vocabulary" replace />}
+                                    />
+                                    <Route
+                                      path="/admin/content/:tab"
+                                      element={<AdminContentPage />}
+                                    />
+                                  </Route>
                                 </Route>
                                 <Route path="*" element={<Navigate to="/dashboard" replace />} />
                               </Routes>

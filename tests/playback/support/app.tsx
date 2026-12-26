@@ -172,6 +172,7 @@ export function renderApp({
     user,
     loading: false,
     isAdmin,
+    checkingAdmin: false,
     signInWithGoogle: async () => {},
     signOut: async () => {},
   };

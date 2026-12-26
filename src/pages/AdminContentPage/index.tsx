@@ -1,8 +1,7 @@
 import { useCallback } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Box, Tabs, Tab } from '@mui/material';
 import { styled } from '../../lib/styled';
-import { useAuthContext } from '../../contexts/AuthContext';
 import {
   useVocabulary,
   useDeclension,
@@ -28,7 +27,6 @@ const TABS = [
 ] as const;
 
 export function AdminContentPage() {
-  const { isAdmin } = useAuthContext();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -46,10 +44,6 @@ export function AdminContentPage() {
     },
     [navigate]
   );
-
-  if (!isAdmin) {
-    return <Navigate to="/dashboard" replace />;
-  }
 
   return (
     <PageContainer>

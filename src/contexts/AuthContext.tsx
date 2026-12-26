@@ -9,6 +9,11 @@ interface AuthContextType {
   user: User | null;
   loading: boolean;
   isAdmin: boolean;
+  /**
+   * Whether it is still unknown if the user is an admin; `isAdmin` is false until then. After
+   * a reload the remembered user is shown at once, before Firebase has confirmed the session.
+   */
+  checkingAdmin: boolean;
   signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
 }
@@ -30,7 +35,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const initial = getInitialState();
   const [user, setUser] = useState<User | null>(initial.user);
   const [loading, setLoading] = useState(initial.loading);
-  const [isAdmin, setIsAdmin] = useState(false);
+  // Null until checked. Offline it can't be, and Firebase may take long to say so.
+  const [isAdmin, setIsAdmin] = useState<boolean | null>(() => (navigator.onLine ? null : false));
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
@@ -77,7 +83,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, isAdmin, signInWithGoogle, signOut }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        loading,
+        isAdmin: isAdmin === true,
+        checkingAdmin: isAdmin === null,
+        signInWithGoogle,
+        signOut,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

@@ -42,6 +42,7 @@ export function withAuth(initialUid: string | null) {
         user: state.user,
         loading: false,
         isAdmin: false,
+        checkingAdmin: false,
         signInWithGoogle: async () => {},
         signOut: async () => {},
       }}

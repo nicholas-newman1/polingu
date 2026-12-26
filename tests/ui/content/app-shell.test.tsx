@@ -1,6 +1,8 @@
 import { describe, expect, test, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { User } from 'firebase/auth';
 import { App } from './support/AppTree';
+import { setCachedUser } from '../../../src/lib/cachedAuth';
 import {
   accounts,
   captureUnhandledRejections,
@@ -10,9 +12,11 @@ import {
   ADMIN,
   LEARNER,
 } from './support/app';
+import type { Account } from './support/auth';
 import { seedCustom, word } from './support/data';
 import { remote } from './support/firestore';
 import { network } from '../../sync/support/harness';
+import { stub } from '../../helpers/stub';
 import { findDialog, findSnackbar, querySnackbar, settle, waitForMenuToClose } from './support/ui';
 
 vi.mock('firebase/firestore', () => import('./support/firestore'));
@@ -21,6 +25,17 @@ vi.mock('firebase/storage', () => import('./support/storage'));
 vi.mock('firebase/auth', () => import('./support/auth'));
 
 setupUiTests();
+
+/**
+ * Opens `route` as a reload does: the app remembers who was signed in, while Firebase has
+ * yet to confirm it. `accounts.resolve()` is Firebase's answer.
+ */
+function reloadApp(route: string, account: Account) {
+  accounts.pending = true;
+  accounts.signIn(account);
+  setCachedUser(stub<User>({ uid: account.uid, email: accounts.current!.email }));
+  return renderApp(route, { account: null });
+}
 
 describe('Signing in', () => {
   test('a spinner is shown until Firebase reports who is signed in', async () => {
@@ -232,6 +247,40 @@ describe('Admin-only pages', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Home' }));
     fireEvent.click(await screen.findByRole('button', { name: /^Missing Sentences/ }));
     await waitFor(() => expect(app.location()).toBe('/admin/missing-sentences'));
+  });
+
+  test.each([
+    ['/admin/content/verbs', 'tab', /^Verbs/],
+    ['/admin/generator', 'tab', 'Generate'],
+    ['/admin/missing-sentences', 'button', /^Draft next/],
+  ])('an admin who reloads %s stays on it', async (route, role, name) => {
+    remote.seed('vocabulary/1', { id: 1, polish: 'kot', english: 'cat' });
+    const app = reloadApp(route, ADMIN);
+    // The rest of the app is up, but it isn't known yet whether this is an admin.
+    expect(await screen.findByRole('button', { name: 'Account menu' })).toBeInTheDocument();
+    await waitForReviewData();
+    expect(app.location()).toBe(route);
+    expect(screen.getByRole('progressbar')).toBeInTheDocument();
+    expect(screen.queryByRole(role, { name })).toBeNull();
+
+    act(() => accounts.resolve());
+    expect(await screen.findByRole(role, { name })).toBeInTheDocument();
+    expect(app.location()).toBe(route);
+  });
+
+  test('a learner who reloads an admin page is sent to the dashboard', async () => {
+    const app = reloadApp('/admin/missing-sentences', LEARNER);
+    expect(await screen.findByRole('button', { name: 'Account menu' })).toBeInTheDocument();
+    act(() => accounts.resolve());
+    expect(await screen.findByText('Dashboard page')).toBeInTheDocument();
+    expect(app.location()).toBe('/dashboard');
+  });
+
+  test('a reload offline goes to the dashboard without waiting for Firebase', async () => {
+    network.goOffline();
+    const app = reloadApp('/admin/missing-sentences', ADMIN);
+    expect(await screen.findByText('Dashboard page')).toBeInTheDocument();
+    expect(app.location()).toBe('/dashboard');
   });
 
   test('admin rights are not granted while offline, when they cannot be checked', async () => {

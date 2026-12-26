@@ -1,11 +1,12 @@
 import { Suspense, useContext } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Box, CircularProgress } from '@mui/material';
+import { Box } from '@mui/material';
 import { styled } from '../lib/styled';
 import { BoxIconButton } from './BoxIconButton';
 import Home from '@mui/icons-material/Home';
 import { Header } from './Header';
 import { QuickAddFab } from './QuickAddFab';
+import { PageLoading } from './PageLoading';
 import { ScrollToTopOnNavigate } from './ScrollToTopOnNavigate';
 import { CheatSheetDrawers } from './BottomMenu/CheatSheetDrawer';
 import { TranslatorModal } from './BottomMenu/TranslatorModal';
@@ -18,15 +19,6 @@ import { ExplainTranslationProvider } from '../contexts/ExplainTranslationContex
 import { AddSentenceProvider } from '../contexts/AddSentenceContext';
 import { ListeningMiniBar } from './ListeningMiniBar';
 import { HEADER_HEIGHT } from '../constants/layout';
-
-/** Shown in the content area while a lazily loaded page downloads. */
-function PageLoading() {
-  return (
-    <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
-      <CircularProgress sx={{ color: 'text.disabled' }} />
-    </Box>
-  );
-}
 
 const PageContainer = styled(Box)({
   minHeight: '100vh',

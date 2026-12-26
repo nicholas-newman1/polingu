@@ -1,9 +1,7 @@
 import { useState } from 'react';
-import { Navigate } from 'react-router-dom';
 import { Box, Tabs, Tab } from '@mui/material';
 import { styled } from '../../lib/styled';
 import { useSentences } from '../../hooks/useReviewData';
-import { useAuthContext } from '../../contexts/AuthContext';
 import type { CEFRLevel } from '../../types/sentences';
 import { GenerateTab } from './GenerateTab';
 import { BrowseTab } from './BrowseTab';
@@ -17,7 +15,6 @@ const PageContainer = styled(Box)(() => ({
 }));
 
 export function SentenceGeneratorPage() {
-  const { isAdmin } = useAuthContext();
   const { sentences } = useSentences();
 
   const [tabIndex, setTabIndex] = useState(0);
@@ -29,10 +26,6 @@ export function SentenceGeneratorPage() {
     setPendingGenerate({ level, tag });
     setTabIndex(0);
   };
-
-  if (!isAdmin) {
-    return <Navigate to="/dashboard" replace />;
-  }
 
   return (
     <PageContainer>
