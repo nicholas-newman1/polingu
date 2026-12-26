@@ -15,6 +15,7 @@ import {
   markSyncedIfUnchanged,
   PENDING_CLEAR_KEY_PREFIX,
   removeIfUnchanged,
+  uploadPendingRows,
 } from '../offlineDb/pendingWrites';
 import { getCurrentUserId } from '../cachedAuth';
 import { stripUndefinedDeep } from './firestoreUtils';
@@ -227,32 +228,29 @@ export function createReviewSubcollectionStorage<TCard extends ReviewCardData>(
     }
 
     const rows = await userDb.reviewCards.where('collection').equals(collectionName).toArray();
+    const pendingKeys = rows.filter((r) => r.pendingSync === 1).map((r) => r.compoundKey);
 
-    for (const row of rows.filter((r) => r.pendingSync === 1)) {
+    await uploadPendingRows(userDb.reviewCards, pendingKeys, async (row) => {
       const ref = doc(db, 'users', userId, collectionName, row.cardId);
-      try {
-        if (row.pendingDelete === 1) {
-          await deleteDoc(ref);
-          await removeIfUnchanged(userDb.reviewCards, row.compoundKey, row);
-          continue;
-        }
-
-        const localRatedAt = lastRatedAt(row.data);
-        const serverWins = await runUserTransaction(async (tx) => {
-          const snap = await tx.get(ref);
-          if (snap.exists() && lastRatedAt(snap.data()) > localRatedAt) return true;
-          tx.set(ref, row.data as object);
-          return false;
-        });
-
-        const synced = await markSyncedIfUnchanged(userDb.reviewCards, row.compoundKey, row);
-        if (synced && serverWins) {
-          await userDb.reviewCards.update(row.compoundKey, { lastModified: 0 });
-        }
-      } catch (e) {
-        console.error(`Failed to sync pending ${collectionName}/${row.cardId}:`, e);
+      if (row.pendingDelete === 1) {
+        await deleteDoc(ref);
+        await removeIfUnchanged(userDb.reviewCards, row.compoundKey, row);
+        return;
       }
-    }
+
+      const localRatedAt = lastRatedAt(row.data);
+      const serverWins = await runUserTransaction(async (tx) => {
+        const snap = await tx.get(ref);
+        if (snap.exists() && lastRatedAt(snap.data()) > localRatedAt) return true;
+        tx.set(ref, row.data as object);
+        return false;
+      });
+
+      const synced = await markSyncedIfUnchanged(userDb.reviewCards, row.compoundKey, row);
+      if (synced && serverWins) {
+        await userDb.reviewCards.update(row.compoundKey, { lastModified: 0 });
+      }
+    });
   }
 
   async function upsertCard(cardId: string, card: TCard): Promise<void> {

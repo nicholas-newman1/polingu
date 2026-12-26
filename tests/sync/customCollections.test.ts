@@ -329,6 +329,40 @@ describe('changes made offline', () => {
 
     expect(delivered).toEqual([word('custom_1', 'kot', { english: 'cat' })]);
   });
+
+  test('edits, deletes and re-adds made while the sync is still busy with other items are kept', async () => {
+    signIn(UID);
+    for (const id of ['custom_1', 'custom_2', 'custom_3', 'custom_4']) {
+      await vocabStorage().add(word(id, 'kot'));
+    }
+    network.goOffline();
+    for (const id of ['custom_1', 'custom_2', 'custom_3']) {
+      await vocabStorage().update(id, { english: 'offline' });
+    }
+    await vocabStorage().delete('custom_4');
+
+    network.goOnline();
+    remote.calls.length = 0;
+    const firstUpload = remote.hold('setDoc');
+    const sync = syncPendingCustomCards();
+    await vi.waitFor(() => expect(remote.calls).toHaveLength(1));
+    await vocabStorage().update('custom_2', { english: 'online' });
+    // The server adds audio to it, which sending the item again would remove.
+    const withAudio = word('custom_2', 'kot', { english: 'online', audioUrl: 'kot.mp3' });
+    remote.seed(`${vocabPath}/custom_2`, withAudio);
+    await vocabStorage().delete('custom_3');
+    await vocabStorage().add(word('custom_4', 'kot', { english: 'online' }));
+    firstUpload.release();
+    await sync;
+
+    const expected = [
+      word('custom_1', 'kot', { english: 'offline' }),
+      withAudio,
+      word('custom_4', 'kot', { english: 'online' }),
+    ];
+    expect(Object.values(remote.list(vocabPath))).toEqual(expected);
+    expect(await nextDelivery(vocabStorage().subscribe)).toEqual(expected);
+  });
 });
 
 describe('duplicate detection', () => {

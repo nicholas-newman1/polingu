@@ -55,3 +55,29 @@ export async function removeIfUnchanged<T extends PendingRow>(
     if (isUnchanged(row, written)) await table.delete(key);
   });
 }
+
+/**
+ * Uploads the pending rows under `keys` one at a time, and returns how many reached the
+ * server. A row that fails stays pending for the next sync.
+ *
+ * Each row is read when its turn comes. It may have been saved again, deleted or uploaded
+ * while the ones before it were uploading, and sending an older copy would undo that.
+ */
+export async function uploadPendingRows<T extends PendingRow>(
+  table: Table<T, string>,
+  keys: string[],
+  upload: (row: T) => Promise<void>
+): Promise<number> {
+  let uploaded = 0;
+  for (const key of keys) {
+    const row = await table.get(key);
+    if (row?.pendingSync !== 1) continue;
+    try {
+      await upload(row);
+      uploaded++;
+    } catch (e) {
+      console.error(`Failed to sync pending ${key}:`, e);
+    }
+  }
+  return uploaded;
+}

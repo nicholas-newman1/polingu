@@ -20,6 +20,7 @@ import {
   markSyncedIfUnchanged,
   PENDING_CLEAR_KEY_PREFIX,
   removeIfUnchanged,
+  uploadPendingRows,
   type WrittenRow,
 } from './pendingWrites';
 import { syncPendingCustomCards } from '../storage/createCustomCollectionStorage';
@@ -229,19 +230,11 @@ export async function syncAllPendingToFirestore(): Promise<number> {
   const userId = getCurrentUserId();
   if (!userId) return 0;
 
-  const pending = (await userDb.userData.where('pendingSync').equals(1).toArray()).filter(
-    (r) => !LEGACY_REVIEW_USER_DATA_KEYS.has(r.key)
+  const pending = await userDb.userData.where('pendingSync').equals(1).toArray();
+  const keys = pending.map((r) => r.key).filter((key) => !LEGACY_REVIEW_USER_DATA_KEYS.has(key));
+  const synced = await uploadPendingRows(userDb.userData, keys, (row) =>
+    pushRow(userId, row.key, row)
   );
-  let synced = 0;
-
-  for (const record of pending) {
-    try {
-      await pushRow(userId, record.key, record);
-      synced++;
-    } catch (e) {
-      console.error(`Failed to sync ${record.key}:`, e);
-    }
-  }
 
   return synced + (await syncPendingCustomCards());
 }

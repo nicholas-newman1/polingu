@@ -9,7 +9,11 @@ import {
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import { userDb, type CustomCardCollection, type CustomCardRecord } from '../offlineDb/userDb';
-import { markSyncedIfUnchanged, removeIfUnchanged } from '../offlineDb/pendingWrites';
+import {
+  markSyncedIfUnchanged,
+  removeIfUnchanged,
+  uploadPendingRows,
+} from '../offlineDb/pendingWrites';
 import { stripUndefined, undefinedToDeleteField } from './firestoreUtils';
 import type { CustomItemBase } from '../../types/customItems';
 import { getCurrentUserId } from '../cachedAuth';
@@ -104,33 +108,29 @@ async function restoreIfUnchanged(
   });
 }
 
+/** Uploads a pending row. It holds the whole item, so that is written in full. */
+async function uploadRow(userId: string, row: CustomCardRecord): Promise<void> {
+  const ref = doc(db, 'users', userId, row.collection, row.cardId);
+  if (row.pendingDelete === 1) {
+    await deleteDoc(ref);
+    await removeIfUnchanged(userDb.customCards, row.compoundKey, row);
+  } else {
+    await setDoc(ref, row.data as object);
+    await markSyncedIfUnchanged(userDb.customCards, row.compoundKey, row);
+  }
+}
+
 /**
  * Push every custom-item change still waiting in IndexedDB (made offline) to
- * Firestore. Each pending row holds the whole item, so it is written in full.
- * Returns how many changes reached the server.
+ * Firestore. Returns how many changes reached the server.
  */
 export async function syncPendingCustomCards(): Promise<number> {
   const userId = getCurrentUserId();
   if (!userId || !navigator.onLine) return 0;
 
-  const rows = await userDb.customCards.where('pendingSync').equals(1).toArray();
-  let synced = 0;
-  for (const row of rows) {
-    const ref = doc(db, 'users', userId, row.collection, row.cardId);
-    try {
-      if (row.pendingDelete === 1) {
-        await deleteDoc(ref);
-        await removeIfUnchanged(userDb.customCards, row.compoundKey, row);
-      } else {
-        await setDoc(ref, row.data as object);
-        await markSyncedIfUnchanged(userDb.customCards, row.compoundKey, row);
-      }
-      synced++;
-    } catch (e) {
-      console.error(`Failed to sync pending ${row.collection}/${row.cardId}:`, e);
-    }
-  }
-  return synced;
+  const pending = await userDb.customCards.where('pendingSync').equals(1).toArray();
+  const keys = pending.map((r) => r.compoundKey);
+  return uploadPendingRows(userDb.customCards, keys, (row) => uploadRow(userId, row));
 }
 
 async function removeCacheItem(

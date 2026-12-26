@@ -388,6 +388,27 @@ describe('pushing pending reviews (conflicts with other devices)', () => {
     expect(remote.calls).toEqual([]);
   });
 
+  test('a card deleted offline and rated again while the sync is busy with others is kept', async () => {
+    signIn(UID);
+    const [one, two] = [card(1, '2026-11-20T10:00:00Z'), card(2, '2026-11-20T10:00:00Z')];
+    await storage().saveCardsDiff(null, { 1: one, 2: two });
+    network.goOffline();
+    const offline = card(1, '2026-11-21T10:00:00Z');
+    await storage().saveCardsDiff({ 1: one, 2: two }, { 1: offline });
+    network.goOnline();
+
+    const firstUpload = remote.hold('runTransaction');
+    const sync = storage().syncPendingCards();
+    await vi.waitFor(() => expect(remote.callsTo('runTransaction')).toHaveLength(1));
+    const again = card(2, '2026-11-22T10:00:00Z');
+    await storage().saveCardsDiff({ 1: offline }, { 1: offline, 2: again });
+    firstUpload.release();
+    await sync;
+
+    expect(remote.get(`${cardsPath}/2`)).toEqual(serverCard(2, '2026-11-22T10:00:00Z'));
+    expect(await storage().loadCards()).toEqual({ 1: offline, 2: again });
+  });
+
   test('one card failing to push does not block the others, and is retried later', async () => {
     signIn(UID);
     network.goOffline();

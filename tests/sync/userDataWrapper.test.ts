@@ -147,6 +147,27 @@ describe('draining pending changes', () => {
     expect(remote.get(settingsPath)).toEqual({ autoPlayAudio: true });
   });
 
+  test('a doc saved again while the sync is still busy with others is not set back', async () => {
+    signIn(UID);
+    network.goOffline();
+    await saveUserData('appSettings', { autoPlayAudio: true });
+    await saveUserData('userFilters', { declension: { cases: ['Genitive'] } });
+    network.goOnline();
+
+    const firstUpload = remote.hold('setDoc');
+    const sync = syncAllPendingToFirestore();
+    await vi.waitFor(() => expect(remote.calls).toHaveLength(1));
+    await saveUserData('userFilters', { declension: { cases: ['Dative'] } });
+    firstUpload.release();
+    await sync;
+
+    expect(remote.get(userPath(UID, 'data', 'userFilters'))).toEqual({
+      declension: { cases: ['Dative'] },
+    });
+    await refreshAllUserDataFromFirestore();
+    expect(await loadUserData('userFilters', null)).toEqual({ declension: { cases: ['Dative'] } });
+  });
+
   test('a total outage pushes nothing and loses nothing', async () => {
     signIn(UID);
     network.goOffline();
