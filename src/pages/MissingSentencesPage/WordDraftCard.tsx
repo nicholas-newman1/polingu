@@ -38,11 +38,14 @@ interface WordDraftCardProps {
   scrollTo: boolean;
   /** Stores the sentences. The page removes the card once they are saved. */
   onSave: (word: VocabularyWord, sentences: ExampleSentence[]) => Promise<void>;
+  /** Puts the word off until the page is opened again. */
+  onPostpone: (word: VocabularyWord) => void;
+  /** Leaves the word without sentences for good. */
   onSkip: (word: VocabularyWord) => void;
 }
 
 /** Drafts example sentences for one word as soon as it is shown, to pick from, edit and save. */
-export function WordDraftCard({ word, scrollTo, onSave, onSkip }: WordDraftCardProps) {
+export function WordDraftCard({ word, scrollTo, onSave, onPostpone, onSkip }: WordDraftCardProps) {
   const drafts = useGeneratedExamples({
     errorMessage: 'Failed to draft sentences. Please try again.',
     limit: polishForms(word.polish).length * SENTENCES_PER_FORM,
@@ -152,8 +155,11 @@ export function WordDraftCard({ word, scrollTo, onSave, onSkip }: WordDraftCardP
         >
           Write my own
         </Button>
+        <Button size="small" color="inherit" onClick={() => onPostpone(word)} disabled={saving}>
+          Skip for now
+        </Button>
         <Button size="small" color="inherit" onClick={() => onSkip(word)} disabled={saving}>
-          Skip
+          Skip permanently
         </Button>
       </Actions>
     </Card>

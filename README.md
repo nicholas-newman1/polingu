@@ -110,6 +110,7 @@ For users with the admin role:
 
 - **Content manager** — CRUD for system vocabulary, declensions, sentences, and verbs
 - **Sentence generator** — AI-assisted sentence generation, curriculum discovery, and tagging
+- **Missing sentences** — Drafts example sentences for the vocabulary words that have none; a word can also be skipped permanently
 - **System audio** — Generate shared audio tracks from text, and edit transcript segments
 
 ## Getting Started

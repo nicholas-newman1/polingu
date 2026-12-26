@@ -1,4 +1,4 @@
-import { doc } from 'firebase/firestore';
+import { doc, updateDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { getCurrentUserId } from '../cachedAuth';
 import { contentDb } from '../offlineDb/contentDb';
@@ -43,16 +43,28 @@ export async function addVocabularyExamples(
     tx.update(ref, { examples: next });
     return next;
   });
-  await cacheExamples(word, examples);
+  await cacheChanges(word, { examples });
   return examples;
 }
 
-/** The app loads words from their offline copy before it syncs, so a reload shows the examples at once. */
-async function cacheExamples({ id, isCustom }: VocabularyWord, examples: ExampleSentence[]) {
+/** Records whether a built-in or custom word is to be left without example sentences. */
+export async function setExamplesSkipped(
+  word: VocabularyWord,
+  examplesSkipped: boolean
+): Promise<void> {
+  await updateDoc(wordRef(word), { examplesSkipped });
+  await cacheChanges(word, { examplesSkipped });
+}
+
+/** The app loads words from their offline copy before it syncs, so a reload shows the changes at once. */
+async function cacheChanges(
+  { id, isCustom }: VocabularyWord,
+  changes: Pick<VocabularyWord, 'examples' | 'examplesSkipped'>
+) {
   try {
-    if (isCustom) await customVocabularyStorage.cacheServerChanges(String(id), { examples });
-    else await contentDb.vocabulary.update(id, { examples });
+    if (isCustom) await customVocabularyStorage.cacheServerChanges(String(id), changes);
+    else await contentDb.vocabulary.update(id, changes);
   } catch (e) {
-    console.error(`Failed to cache the examples of word ${id}:`, e);
+    console.error(`Failed to cache the changes to word ${id}:`, e);
   }
 }

@@ -43,6 +43,8 @@ async function openPage() {
     english: 'house',
     examples: [{ id: 'e1', polish: 'Mam dom.', english: 'I have a house.' }],
   });
+  // Without a built-in sentence the app takes its offline copy for empty and never uses it.
+  remote.seed('sentences/s1', { id: 's1', polish: 'Mam dom.', english: 'I have a house.' });
   seedCustom(ADMIN.uid, 'customVocabulary', [word('custom_1', 'kawa', 'coffee')]);
   const app = renderApp('/admin/missing-sentences', { account: ADMIN });
   await screen.findByRole('button', { name: /^Draft next/ });
@@ -235,11 +237,11 @@ describe('Missing sentences', () => {
     expect(await within(kot).findByText('kot 1.')).toBeInTheDocument();
   });
 
-  test('a skipped word goes back to the list but is not drafted with the next ones', async () => {
+  test('a word skipped for now goes back to the list but is not drafted with the next ones', async () => {
     draftService();
     await openPage();
     draft('kot');
-    fireEvent.click(within(await card('kot')).getByRole('button', { name: 'Skip' }));
+    fireEvent.click(within(await card('kot')).getByRole('button', { name: 'Skip for now' }));
 
     expect(screen.queryByRole('group', { name: 'kot' })).toBeNull();
     expect(columnValues('Polish')).toEqual(['kot', 'pies', 'kawa']);
@@ -288,7 +290,7 @@ describe('Missing sentences', () => {
     expect(await screen.findByText(/^0 built-in and 0 of your own words/)).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'kot' })).toBeInTheDocument();
     for (const polish of ['kot', 'pies', 'kawa']) {
-      fireEvent.click(within(await card(polish)).getByRole('button', { name: 'Skip' }));
+      fireEvent.click(within(await card(polish)).getByRole('button', { name: 'Skip for now' }));
     }
     expect(screen.getByText('Every vocabulary card has an example sentence.')).toBeInTheDocument();
   });
@@ -309,5 +311,125 @@ describe('Missing sentences', () => {
     await waitFor(() => expect(columnValues('Polish')).toContain('mysz'));
     expect(within(kot).getByDisplayValue('Kot śpi.')).toBeInTheDocument();
     expect(callables.callsTo('generateExample')).toHaveLength(1);
+  });
+});
+
+describe('Words skipped permanently', () => {
+  const skip = (polish: string) =>
+    fireEvent.click(screen.getByRole('button', { name: `skip ${polish} permanently` }));
+  const skippedSection = (count: number) =>
+    screen.findByRole('button', { name: `Permanently skipped (${count})` });
+  const skippedTable = () => screen.findByRole('table', { name: 'Permanently skipped words' });
+
+  test('are not offered again, on a later visit or while a reload is still syncing', async () => {
+    const app = await openPage();
+    skip('kot');
+    expect(columnValues('Polish')).toEqual(['pies', 'kawa']);
+    expect(screen.getByText(/^1 built-in and 1 of your own words/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Draft next 2' })).toBeInTheDocument();
+    await findSnackbar('Skipped "kot" permanently');
+    expect(remote.get('vocabulary/1')).toEqual({
+      id: 1,
+      polish: 'kot',
+      english: 'cat',
+      partOfSpeech: 'noun',
+      examplesSkipped: true,
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Home' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Missing Sentences/ }));
+    expect(await screen.findByRole('button', { name: 'Draft next 2' })).toBeInTheDocument();
+    expect(columnValues('Polish')).toEqual(['pies', 'kawa']);
+    app.unmount();
+
+    const holds = Array.from({ length: 4 }, () => remote.hold('getDocs'));
+    renderApp('/admin/missing-sentences', { account: ADMIN });
+    expect(await screen.findByRole('button', { name: 'Draft next 2' })).toBeInTheDocument();
+    expect(columnValues('Polish')).toEqual(['pies', 'kawa']);
+    expect(await skippedSection(1)).toBeInTheDocument();
+    await act(async () => {
+      holds.forEach((hold) => hold.release());
+      await quiesce();
+    });
+    expect(columnValues('Polish')).toEqual(['pies', 'kawa']);
+  });
+
+  test('can be skipped from their card, and brought back with Undo', async () => {
+    draftService();
+    await openPage();
+    draft('kawa');
+    const kawa = await card('kawa');
+    await within(kawa).findByText('kawa 1.');
+    fireEvent.click(within(kawa).getByRole('button', { name: 'Skip permanently' }));
+    expect(screen.queryByRole('group', { name: 'kawa' })).toBeNull();
+    expect(columnValues('Polish')).toEqual(['kot', 'pies']);
+
+    const snackbar = await findSnackbar('Skipped "kawa" permanently');
+    const own = () => serverItems(ADMIN.uid, 'customVocabulary').custom_1;
+    expect(own()).toEqual({ ...word('custom_1', 'kawa', 'coffee'), examplesSkipped: true });
+    fireEvent.click(within(snackbar).getByRole('button', { name: 'Undo' }));
+    expect(columnValues('Polish')).toEqual(['kot', 'pies', 'kawa']);
+    await findSnackbar('"kawa" is back on the list');
+    expect(own()).toMatchObject({ examplesSkipped: false });
+  });
+
+  test('are listed apart, follow the filters and can be restored', async () => {
+    draftService();
+    remote.seed('vocabulary/4', { id: 4, polish: 'a', english: 'and', examplesSkipped: true });
+    remote.seed('vocabulary/5', { id: 5, polish: 'i', english: 'and', examplesSkipped: true });
+    await openPage();
+    expect(columnValues('Polish')).toEqual(['kot', 'pies', 'kawa']);
+    expect(screen.queryByRole('table', { name: 'Permanently skipped words' })).toBeNull();
+
+    fireEvent.click(await skippedSection(2));
+    const table = await skippedTable();
+    expect(within(table).getByText('a')).toBeInTheDocument();
+    type(screen.getByPlaceholderText('Search words...'), 'i');
+    expect(within(table).queryByText('a')).toBeNull();
+    fireEvent.click(within(table).getByRole('button', { name: 'restore i' }));
+    await findSnackbar('"i" is back on the list');
+    expect(remote.get('vocabulary/5')).toMatchObject({ examplesSkipped: false });
+    expect(await skippedSection(1)).toBeInTheDocument();
+
+    type(screen.getByPlaceholderText('Search words...'), '');
+    fireEvent.click(screen.getByRole('button', { name: 'Draft next 4' }));
+    expect(await card('i')).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'a' })).toBeNull();
+  });
+
+  test('a word whose skip is refused goes back on the list', async () => {
+    await openPage();
+    remote.fail({ op: 'updateDoc' }, { times: 1 });
+    skip('kot');
+    expect(await findSnackbar('Failed to save. Please try again.')).toBeInTheDocument();
+    expect(columnValues('Polish')).toEqual(['kot', 'pies', 'kawa']);
+    expect(screen.queryByRole('button', { name: /^Permanently skipped/ })).toBeNull();
+  });
+
+  test('a sync that began before the skip does not bring the word back', async () => {
+    await openPage();
+    const holds = Array.from({ length: 4 }, () => remote.hold('getDocs'));
+    act(() => void window.dispatchEvent(new Event('focus')));
+    await settle(100);
+    skip('kot');
+    await findSnackbar('Skipped "kot" permanently');
+    await act(async () => {
+      holds.forEach((hold) => hold.release());
+      await quiesce();
+    });
+    expect(columnValues('Polish')).toEqual(['pies', 'kawa']);
+  });
+
+  test('count as dealt with once no other word is missing sentences', async () => {
+    await openPage();
+    for (const polish of ['kot', 'pies', 'kawa']) skip(polish);
+    expect(
+      await screen.findByText('Every vocabulary card has an example sentence or is skipped.')
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Draft next/ })).toBeNull();
+
+    fireEvent.click(await skippedSection(3));
+    fireEvent.click(within(await skippedTable()).getByRole('button', { name: 'restore pies' }));
+    expect(await screen.findByRole('button', { name: 'Draft next 1' })).toBeInTheDocument();
   });
 });

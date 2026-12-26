@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from 'vitest';
 import {
   addVocabularyExamples,
   hasExampleSentence,
+  setExamplesSkipped,
 } from '../../src/lib/storage/vocabularyExamples';
 import { customVocabularyStorage } from '../../src/lib/storage/customVocabulary';
 import { syncPendingCustomCards } from '../../src/lib/storage/createCustomCollectionStorage';
@@ -105,6 +106,49 @@ describe('addVocabularyExamples', () => {
     network.goOffline();
 
     await expect(addVocabularyExamples(kot, [sleeps])).rejects.toThrow();
+    expect(await contentDb.vocabulary.get(1)).toEqual(kot);
+  });
+});
+
+describe('setExamplesSkipped', () => {
+  test('changes nothing else on a built-in word, and its offline copy follows', async () => {
+    signIn();
+    remote.seed('vocabulary/1', { ...kot, notes: 'changed elsewhere' });
+    await contentDb.vocabulary.put(kot);
+
+    await setExamplesSkipped(kot, true);
+    expect(remote.get('vocabulary/1')).toEqual({
+      ...kot,
+      notes: 'changed elsewhere',
+      examplesSkipped: true,
+    });
+    expect(await contentDb.vocabulary.get(1)).toEqual({ ...kot, examplesSkipped: true });
+
+    await setExamplesSkipped(kot, false);
+    expect(remote.get('vocabulary/1')?.examplesSkipped).toBe(false);
+    expect((await contentDb.vocabulary.get(1))?.examplesSkipped).toBe(false);
+  });
+
+  test('a custom word edited offline keeps its unsynced edit', async () => {
+    signIn('learner-a');
+    const path = userPath('learner-a', 'customVocabulary', 'custom_1');
+    await customVocabularyStorage.add(kawa as CustomVocabularyWord);
+    network.goOffline();
+    await customVocabularyStorage.update('custom_1', { english: 'black coffee' });
+    network.goOnline();
+
+    await setExamplesSkipped(kawa, true);
+    await syncPendingCustomCards();
+    expect(remote.get(path)).toEqual({ ...kawa, english: 'black coffee', examplesSkipped: true });
+  });
+
+  test('a refused change leaves the offline copy alone', async () => {
+    signIn();
+    remote.seed('vocabulary/1', { ...kot });
+    await contentDb.vocabulary.put(kot);
+    remote.fail({ op: 'updateDoc' });
+
+    await expect(setExamplesSkipped(kot, true)).rejects.toThrow('permission-denied');
     expect(await contentDb.vocabulary.get(1)).toEqual(kot);
   });
 });

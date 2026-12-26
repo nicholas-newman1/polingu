@@ -50,6 +50,8 @@ export interface VocabularyWord extends CardAudioFields {
   audioUrl?: string;
   /** Set once a verb card's aspect pair was looked for, so the server doesn't look again. */
   aspectPairChecked?: boolean;
+  /** Set when an admin chose to leave the word without example sentences. */
+  examplesSkipped?: boolean;
 }
 
 export interface CustomVocabularyWord extends CustomItemBase {
@@ -62,6 +64,8 @@ export interface CustomVocabularyWord extends CustomItemBase {
   audioUrl?: string;
   /** Set once a verb card's aspect pair was looked for, so the server doesn't look again. */
   aspectPairChecked?: boolean;
+  /** Set when an admin chose to leave the word without example sentences. */
+  examplesSkipped?: boolean;
 }
 
 import type { CardReviewData, ReviewDataStore, TranslationDirection } from './common';

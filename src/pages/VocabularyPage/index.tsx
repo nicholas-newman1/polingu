@@ -25,8 +25,8 @@ import {
 } from '../../lib/storage/systemVocabulary';
 import { vocabularyDeck } from '../../lib/reviewSession/reviewDecks';
 import { useAuthContext } from '../../contexts/AuthContext';
-import { useAddVocabularyExamples } from '../../hooks/useAddVocabularyExamples';
 import { useCustomItemWrites } from '../../hooks/useCustomItemWrites';
+import { useExampleWrites } from '../../hooks/useExampleWrites';
 import { useSaveError } from '../../hooks/useSaveError';
 import { useSnackbar } from '../../contexts/SnackbarContext';
 import { useConfirm } from '../../hooks/useConfirm';
@@ -51,7 +51,7 @@ export function VocabularyPage({ mode }: VocabularyPageProps) {
   const { progress, words, customWords, systemWords, setCustomWords, setSystemWords } =
     useVocabulary();
   const customWrites = useCustomItemWrites(customVocabularyStorage, setCustomWords);
-  const addExamples = useAddVocabularyExamples();
+  const exampleWrites = useExampleWrites();
 
   const { start: startListening, settings: listeningSettings } = useListening();
 
@@ -177,7 +177,7 @@ export function VocabularyPage({ mode }: VocabularyPageProps) {
       updateWordEverywhere(word, { examples });
       return customWrites.update(word.id as string, { examples });
     }
-    updateWordEverywhere(word, { examples: await addExamples(word, newExamples) });
+    updateWordEverywhere(word, { examples: await exampleWrites.add(word, newExamples) });
   };
 
   const isLoading = loading || !session.isBuilt;

@@ -1,7 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState, type ReactNode } from 'react';
 import {
   Box,
   Button,
+  Collapse,
+  IconButton,
   InputLabel,
   Select,
   Stack,
@@ -11,12 +13,16 @@ import {
   TableHead,
   TablePagination,
   TableRow,
+  Tooltip,
   Typography,
 } from '@mui/material';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
+import ExpandLessIcon from '@mui/icons-material/ExpandLess';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import PlaylistRemoveIcon from '@mui/icons-material/PlaylistRemove';
 import { styled } from '../../lib/styled';
 import { useSnackbar } from '../../contexts/SnackbarContext';
-import { useAddVocabularyExamples } from '../../hooks/useAddVocabularyExamples';
+import { useExampleWrites } from '../../hooks/useExampleWrites';
 import { useReviewDataLoading, useVocabulary } from '../../hooks/useReviewData';
 import { useSaveError } from '../../hooks/useSaveError';
 import { PageLoading } from '../../components/PageLoading';
@@ -72,21 +78,22 @@ function Filter({ label, options, value, onChange }: FilterProps) {
 }
 
 interface WordTableProps {
+  /** Names the table for screen readers. */
+  label: string;
   words: VocabularyWord[];
-  skipped: ReadonlySet<string>;
   /** Changes with the filters, to go back to the first page. */
   resetKey: string;
   emptyMessage: string;
-  onDraft: (word: VocabularyWord) => void;
+  renderActions: (word: VocabularyWord) => ReactNode;
 }
 
-function WordTable({ words, skipped, resetKey, emptyMessage, onDraft }: WordTableProps) {
+function WordTable({ label, words, resetKey, emptyMessage, renderActions }: WordTableProps) {
   const { paginatedItems, ...pagination } = usePagination(words, resetKey);
 
   return (
     <>
       <StyledTableContainer elevation={0}>
-        <Table size="small">
+        <Table size="small" aria-label={label}>
           <TableHead>
             <TableRow>
               <TableCell>Polish</TableCell>
@@ -107,14 +114,8 @@ function WordTable({ words, skipped, resetKey, emptyMessage, onDraft }: WordTabl
                   {word.partOfSpeech && <MetaChip label={word.partOfSpeech} size="small" />}
                 </TableCell>
                 <TableCell>{capitalize(sourceOf(word))}</TableCell>
-                <TableCell align="right">
-                  <Button
-                    size="small"
-                    onClick={() => onDraft(word)}
-                    aria-label={`draft sentences for ${word.polish}`}
-                  >
-                    {skipped.has(keyOf(word)) ? 'Skipped – draft' : 'Draft'}
-                  </Button>
+                <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                  {renderActions(word)}
                 </TableCell>
               </TableRow>
             ))}
@@ -141,11 +142,34 @@ function WordTable({ words, skipped, resetKey, emptyMessage, onDraft }: WordTabl
   );
 }
 
+/** The words left without sentences for good, folded away until asked for. */
+function SkippedSection({ count, children }: { count: number; children: ReactNode }) {
+  const [expanded, setExpanded] = useState(false);
+  const contentId = useId();
+
+  return (
+    <Box sx={{ mt: 2 }}>
+      <Button
+        color="inherit"
+        onClick={() => setExpanded((value) => !value)}
+        aria-expanded={expanded}
+        aria-controls={contentId}
+        endIcon={expanded ? <ExpandLessIcon /> : <ExpandMoreIcon />}
+      >
+        Permanently skipped ({count})
+      </Button>
+      <Collapse in={expanded} id={contentId} unmountOnExit>
+        <Box sx={{ pt: 1 }}>{children}</Box>
+      </Collapse>
+    </Box>
+  );
+}
+
 /** Admin page: drafts example sentences for the vocabulary cards that have none. */
 export function MissingSentencesPage() {
   const loading = useReviewDataLoading();
   const { systemWords, customWords } = useVocabulary();
-  const addExamples = useAddVocabularyExamples();
+  const exampleWrites = useExampleWrites();
   const { showSnackbar } = useSnackbar();
   const showSaveError = useSaveError();
 
@@ -156,45 +180,75 @@ export function MissingSentencesPage() {
   const [batch, setBatch] = useState<VocabularyWord[]>([]);
   /** The word last picked from the table, whose card appears above it. */
   const [picked, setPicked] = useState<string | null>(null);
-  /** Kept out of the list even if a sync that started before the save brings the old word back. */
+  // What was saved on this visit, which holds even if a sync that started before the save
+  // brings the old word back.
   const [saved, setSaved] = useState<ReadonlySet<string>>(new Set());
-  const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
+  /** Words skipped permanently (true) or restored (false). */
+  const [skipChanges, setSkipChanges] = useState<ReadonlyMap<string, boolean>>(new Map());
+  /** Words skipped for now: left out of the next batches until the page is opened again. */
+  const [postponed, setPostponed] = useState<ReadonlySet<string>>(new Set());
 
-  const missing = useMemo(
-    () =>
-      [...systemWords, ...customWords].filter(
-        (word) => !hasExampleSentence(word) && !saved.has(keyOf(word))
-      ),
-    [systemWords, customWords, saved]
-  );
+  const [missing, skipped] = useMemo(() => {
+    const isSkipped = (word: VocabularyWord) =>
+      skipChanges.get(keyOf(word)) ?? word.examplesSkipped === true;
+    const words = [...systemWords, ...customWords].filter(
+      (word) => !hasExampleSentence(word) && !saved.has(keyOf(word))
+    );
+    return [words.filter((word) => !isSkipped(word)), words.filter(isSkipped)];
+  }, [systemWords, customWords, saved, skipChanges]);
 
   if (loading) return <PageLoading />;
 
   const inBatch = new Set(batch.map(keyOf));
   const query = foldForSearch(search);
-  const waiting = missing.filter(
-    (word) =>
-      !inBatch.has(keyOf(word)) &&
-      (!source || sourceOf(word) === source) &&
-      (!type || typeOf(word) === type) &&
-      matchesSearch(query, word.polish, word.english)
-  );
-  const nextWords = waiting.filter((word) => !skipped.has(keyOf(word))).slice(0, BATCH_SIZE);
+  const matchesFilters = (word: VocabularyWord) =>
+    (!source || sourceOf(word) === source) &&
+    (!type || typeOf(word) === type) &&
+    matchesSearch(query, word.polish, word.english);
+  const waiting = missing.filter((word) => !inBatch.has(keyOf(word)) && matchesFilters(word));
+  const nextWords = waiting.filter((word) => !postponed.has(keyOf(word))).slice(0, BATCH_SIZE);
   const filtered = Boolean(query || source || type);
+  const filterKey = JSON.stringify([search, source, type]);
   const allDone = missing.length === 0 && batch.length === 0;
   const builtInCount = missing.filter((word) => !word.isCustom).length;
 
   const removeFromBatch = (word: VocabularyWord) =>
     setBatch((current) => current.filter((other) => keyOf(other) !== keyOf(word)));
 
-  const handleSkip = (word: VocabularyWord) => {
-    setSkipped((current) => new Set(current).add(keyOf(word)));
+  const handlePostpone = (word: VocabularyWord) => {
+    setPostponed((current) => new Set(current).add(keyOf(word)));
     removeFromBatch(word);
+  };
+
+  /** Skips a word permanently, or restores it. Shown at once, and undone if it isn't saved. */
+  const setSkipped = async (word: VocabularyWord, skip: boolean) => {
+    const show = (value: boolean) =>
+      setSkipChanges((current) => new Map(current).set(keyOf(word), value));
+    show(skip);
+    try {
+      await exampleWrites.setSkipped(word, skip);
+    } catch (e) {
+      show(!skip);
+      showSaveError(e);
+      return;
+    }
+    if (skip) {
+      showSnackbar(`Skipped "${word.polish}" permanently`, 'success', {
+        action: { label: 'Undo', onClick: () => void setSkipped(word, false) },
+      });
+    } else {
+      showSnackbar(`"${word.polish}" is back on the list`, 'success');
+    }
+  };
+
+  const handleSkip = (word: VocabularyWord) => {
+    removeFromBatch(word);
+    void setSkipped(word, true);
   };
 
   const handleSave = async (word: VocabularyWord, sentences: ExampleSentence[]) => {
     try {
-      await addExamples(word, sentences);
+      await exampleWrites.add(word, sentences);
     } catch (e) {
       showSaveError(e);
       return;
@@ -208,28 +262,30 @@ export function MissingSentencesPage() {
     <PageContainer>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
         {allDone
-          ? 'Every vocabulary card has an example sentence.'
-          : `${builtInCount} built-in and ${missing.length - builtInCount} of your own words have no example sentences. Saved sentences also become sentence cards; those of built-in words are added for every learner.`}
+          ? `Every vocabulary card has an example sentence${skipped.length > 0 ? ' or is skipped' : ''}.`
+          : `${builtInCount} built-in and ${missing.length - builtInCount} of your own words still need example sentences. Saved sentences also become sentence cards; those of built-in words are added for every learner.`}
       </Typography>
+
+      {!(allDone && skipped.length === 0) && (
+        <FiltersRow>
+          <SearchField
+            size="small"
+            placeholder="Search words..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          <Filter label="Source" options={[BUILT_IN, MINE]} value={source} onChange={setSource} />
+          <Filter
+            label="Part of Speech"
+            options={[...PARTS_OF_SPEECH, NO_TYPE]}
+            value={type}
+            onChange={setType}
+          />
+        </FiltersRow>
+      )}
 
       {!allDone && (
         <>
-          <FiltersRow>
-            <SearchField
-              size="small"
-              placeholder="Search words..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            <Filter label="Source" options={[BUILT_IN, MINE]} value={source} onChange={setSource} />
-            <Filter
-              label="Part of Speech"
-              options={[...PARTS_OF_SPEECH, NO_TYPE]}
-              value={type}
-              onChange={setType}
-            />
-          </FiltersRow>
-
           <Button
             variant="contained"
             startIcon={<AutoAwesomeIcon />}
@@ -247,22 +303,62 @@ export function MissingSentencesPage() {
                 word={word}
                 scrollTo={picked === keyOf(word)}
                 onSave={handleSave}
+                onPostpone={handlePostpone}
                 onSkip={handleSkip}
               />
             ))}
           </Stack>
 
           <WordTable
+            label="Words without sentences"
             words={waiting}
-            skipped={skipped}
-            resetKey={JSON.stringify([search, source, type])}
+            resetKey={filterKey}
             emptyMessage={filtered ? 'No words match your filters' : 'No more words to draft'}
-            onDraft={(word) => {
-              setBatch((current) => [...current, word]);
-              setPicked(keyOf(word));
-            }}
+            renderActions={(word) => (
+              <>
+                <Button
+                  size="small"
+                  onClick={() => {
+                    setBatch((current) => [...current, word]);
+                    setPicked(keyOf(word));
+                  }}
+                  aria-label={`draft sentences for ${word.polish}`}
+                >
+                  {postponed.has(keyOf(word)) ? 'Skipped – draft' : 'Draft'}
+                </Button>
+                <Tooltip title="Skip permanently">
+                  <IconButton
+                    size="small"
+                    onClick={() => handleSkip(word)}
+                    aria-label={`skip ${word.polish} permanently`}
+                  >
+                    <PlaylistRemoveIcon fontSize="small" />
+                  </IconButton>
+                </Tooltip>
+              </>
+            )}
           />
         </>
+      )}
+
+      {skipped.length > 0 && (
+        <SkippedSection count={skipped.length}>
+          <WordTable
+            label="Permanently skipped words"
+            words={skipped.filter(matchesFilters)}
+            resetKey={filterKey}
+            emptyMessage="No words match your filters"
+            renderActions={(word) => (
+              <Button
+                size="small"
+                onClick={() => void setSkipped(word, false)}
+                aria-label={`restore ${word.polish}`}
+              >
+                Restore
+              </Button>
+            )}
+          />
+        </SkippedSection>
       )}
     </PageContainer>
   );
