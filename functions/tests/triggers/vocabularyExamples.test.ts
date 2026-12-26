@@ -116,16 +116,16 @@ describe('onVocabularyExamplesWrite', () => {
   test.each([
     ['the model gives no usable level', 'I think B1'],
     ['the model call fails', new Error('OpenAI down')],
-  ])('skips creating the mirror when %s', async (_case, reply) => {
+  ])('still creates the mirror, at B1, when %s', async (_case, reply) => {
     cefrAlways(reply);
     await writeVocab([], [kot]);
-    expect(db.data(mirrorPath('e1'))).toBeUndefined();
+    expect(db.data(mirrorPath('e1'))).toMatchObject({ polish: 'Mam kota.', level: 'B1' });
   });
 
-  test('skips creating the mirror when no OpenAI key is configured', async () => {
+  test('creates the mirror at B1 when no OpenAI key is configured', async () => {
     vi.stubEnv('OPENAI_API_KEY', '');
     await writeVocab([], [kot]);
-    expect(db.data(mirrorPath('e1'))).toBeUndefined();
+    expect(db.data(mirrorPath('e1'))?.level).toBe('B1');
     expect(openai.chatRequests).toHaveLength(0);
   });
 
@@ -357,6 +357,7 @@ describe('onCustomVocabularyExamplesWrite', () => {
       cefrAlways('A1');
       await writeCustom([kot]);
       expect(openai.chatRequests).toHaveLength(0);
+      expect(db.childPaths('users/u1/customSentences')).toEqual([]);
     });
 
     test('admins are not limited', async () => {

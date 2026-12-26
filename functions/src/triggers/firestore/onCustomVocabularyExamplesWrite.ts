@@ -44,7 +44,7 @@ export const onCustomVocabularyExamplesWrite = onDocumentWritten(
       mirrorIdFor: customMirrorSentenceIdFor,
       describe: (sentenceId) =>
         `custom mirror sentence users/${userId}/customSentences/${sentenceId}`,
-      logPrefix: `onCustomVocabularyExamplesWrite: CEFR assessment failed for users/${userId}/customVocabulary/${wordId}`,
+      logPrefix: `onCustomVocabularyExamplesWrite: no CEFR assessment for users/${userId}/customVocabulary/${wordId}`,
       createFields: () => ({ isCustom: true, createdAt: Date.now() }),
       allowAssessment: learnerAssessmentGate(userId),
     });

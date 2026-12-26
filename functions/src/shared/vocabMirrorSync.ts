@@ -5,7 +5,7 @@ import type {
 } from 'firebase-admin/firestore';
 import { db } from './firebase.js';
 import { openaiApiKey } from './secrets.js';
-import { CEFRLevel, assessSentenceCEFR } from './cefr.js';
+import { CEFRLevel, FALLBACK_CEFR_LEVEL, assessSentenceCEFR } from './cefr.js';
 import { VOCAB_EXAMPLE_SOURCE, VOCAB_EXAMPLE_TAG, VocabExampleDoc } from './vocabMirror.js';
 
 const trimmed = (value: unknown): string => ((value as string | undefined) ?? '').trim();
@@ -24,13 +24,13 @@ interface MirrorSentencesTarget {
   mirrorIdFor: (wordId: string, exampleId: string) => string;
   /** Used in log lines, e.g. "mirror sentence sentences/abc". */
   describe: (sentenceId: string) => string;
-  /** Prefix for the warning logged when a mirror can't be created. */
+  /** Prefix for the warnings logged when an example isn't levelled. */
   logPrefix: string;
   /** Fields added to newly created mirror sentences. */
   createFields: () => Record<string, unknown>;
   /**
    * Decides whether an example's Polish may be sent to the model for a level. Without
-   * it every example may. When it refuses, the example is treated as unlevelled.
+   * it every example may. A new example it refuses gets no mirror sentence.
    */
   allowAssessment?: (polish: string) => Promise<boolean>;
 }
@@ -61,14 +61,14 @@ async function deleteMirror(target: MirrorSentencesTarget, exampleId: string): P
   }
 }
 
-async function assessLevel(
-  target: MirrorSentencesTarget,
-  polish: string
-): Promise<CEFRLevel | null> {
+async function mayAssess(target: MirrorSentencesTarget, polish: string): Promise<boolean> {
+  return !target.allowAssessment || target.allowAssessment(polish);
+}
+
+/** The model's level for a sentence, or null when it can't give one. */
+async function assessLevel(polish: string): Promise<CEFRLevel | null> {
   const apiKey = openaiApiKey.value();
-  if (!apiKey) return null;
-  if (target.allowAssessment && !(await target.allowAssessment(polish))) return null;
-  return assessSentenceCEFR(polish, apiKey);
+  return apiKey ? assessSentenceCEFR(polish, apiKey) : null;
 }
 
 async function createMirror(
@@ -77,10 +77,16 @@ async function createMirror(
   exampleId: string,
   fields: { polish: string; english: string }
 ): Promise<void> {
-  const level = await assessLevel(target, fields.polish);
-  if (!level) {
+  if (!(await mayAssess(target, fields.polish))) {
     console.warn(`${target.logPrefix} example ${exampleId} - skipping mirror sentence creation`);
     return;
+  }
+  // Nothing looks at this example again until it is edited, so without a level it would
+  // never become a sentence card.
+  let level = await assessLevel(fields.polish);
+  if (!level) {
+    level = FALLBACK_CEFR_LEVEL;
+    console.warn(`${target.logPrefix} example ${exampleId} - using ${level}`);
   }
 
   try {
@@ -123,8 +129,8 @@ async function upsertMirror(
   if ((existing.polish ?? '') === polish && (existing.english ?? '') === english) return;
 
   const updates: Record<string, unknown> = { polish, english };
-  if (beforePolish !== polish) {
-    const level = await assessLevel(target, polish);
+  if (beforePolish !== polish && (await mayAssess(target, polish))) {
+    const level = await assessLevel(polish);
     if (level) updates.level = level;
   }
   try {

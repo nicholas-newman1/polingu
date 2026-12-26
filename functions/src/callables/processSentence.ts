@@ -2,7 +2,7 @@ import { onCall, HttpsError } from 'firebase-functions/https';
 import { createConfiguredOpenAI } from '../shared/openai.js';
 import { requestDeepL, requireDeepLKey } from '../shared/deepl.js';
 import { deeplApiKey, openaiApiKey } from '../shared/secrets.js';
-import { CEFRLevel, requestCEFRLevel } from '../shared/cefr.js';
+import { CEFRLevel, FALLBACK_CEFR_LEVEL, requestCEFRLevel } from '../shared/cefr.js';
 
 interface ProcessSentenceRequest {
   text: string;
@@ -40,7 +40,7 @@ export const processSentence = onCall<ProcessSentenceRequest, Promise<ProcessSen
     const polish = sourceLang === 'PL' ? text : translatedText;
     const english = sourceLang === 'EN' ? text : translatedText;
 
-    const level: CEFRLevel = (await requestCEFRLevel(openai, polish)) ?? 'B1';
+    const level: CEFRLevel = (await requestCEFRLevel(openai, polish)) ?? FALLBACK_CEFR_LEVEL;
 
     return { polish, english, level };
   }

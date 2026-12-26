@@ -14,7 +14,7 @@ export const onVocabularyExamplesWrite = onDocumentWritten(
       sentences: db.collection('sentences'),
       mirrorIdFor: mirrorSentenceIdFor,
       describe: (sentenceId) => `mirror sentence ${sentenceId}`,
-      logPrefix: `onVocabularyExamplesWrite: CEFR assessment failed for vocabulary/${wordId}`,
+      logPrefix: `onVocabularyExamplesWrite: no CEFR assessment for vocabulary/${wordId}`,
       createFields: () => ({ createdAt: FieldValue.serverTimestamp() }),
     });
   }
