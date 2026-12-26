@@ -87,6 +87,18 @@ describe('generateExample', () => {
     expect(userPrompt(1)).toContain('Additional context: motion');
   });
 
+  test('asks for sentences for each aspect of a verb card', async () => {
+    openai.replyAlways(() => '{"examples":[{"polish":"a","english":"b"}]}');
+
+    await ask({ polish: 'robić / zrobić', english: 'to do', partOfSpeech: 'verb' });
+    expect(userPrompt()).toContain('"robić" and "zrobić" (to do)');
+    expect(userPrompt()).toContain('1-2 sentences for each form');
+    expect(userPrompt()).not.toContain('"robić / zrobić"');
+
+    await ask({ polish: 'kot', english: 'cat' });
+    expect(userPrompt(1)).not.toContain('each form');
+  });
+
   test.each([
     ['malformed JSON', '{"examples":[{"polish":"a"'],
     ['no examples', '{"examples":[]}'],

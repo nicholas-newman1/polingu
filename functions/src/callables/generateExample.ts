@@ -2,6 +2,7 @@ import { onCall, HttpsError } from 'firebase-functions/https';
 import { CHAT_MODEL_PARAMS, createConfiguredOpenAI } from '../shared/openai.js';
 import { openaiApiKey } from '../shared/secrets.js';
 import { requestJsonCompletion } from '../shared/openaiJson.js';
+import { polishForms } from '../shared/aspectPair.js';
 
 interface GenerateExampleRequest {
   polish: string;
@@ -20,6 +21,15 @@ interface GeneratedExample {
 interface GenerateExampleResponse {
   examples: GeneratedExample[];
 }
+
+const ONE_FORM_REQUIREMENTS = `- If the word has multiple meanings, provide one sentence for each distinct meaning, the most common first
+- If the word has only one meaning, provide 2-3 sentences showing different contexts/usages
+- Include a short "meaning" hint (1-2 words) when there are multiple meanings`;
+
+/** For a card such as "robić / zrobić", whose forms each need sentences of their own. */
+const SEVERAL_FORMS_REQUIREMENTS = `- Provide 1-2 sentences for each form, in the order the forms are given
+- Use only one of the forms in each sentence, in a situation where that form is the natural choice. For the two aspects of a verb, that means an ongoing, repeated or general action for the imperfective and a single completed action for the perfective
+- Always set "meaning" to the form the sentence uses, exactly as given above`;
 
 export const generateExample = onCall<GenerateExampleRequest, Promise<GenerateExampleResponse>>(
   { secrets: [openaiApiKey] },
@@ -40,8 +50,13 @@ export const generateExample = onCall<GenerateExampleRequest, Promise<GenerateEx
 
     const openai = await createConfiguredOpenAI();
 
+    const forms = polishForms(polish);
+    const severalForms = forms.length > 1;
+
     const promptParts = [
-      `Generate 2-3 natural Polish example sentences using the word "${polish}" (${english}).`,
+      severalForms
+        ? `Generate natural Polish example sentences for a flashcard that holds ${forms.length} forms: ${forms.map((form) => `"${form}"`).join(' and ')} (${english}).`
+        : `Generate 2-3 natural Polish example sentences using the word "${polish}" (${english}).`,
     ];
 
     if (partOfSpeech) {
@@ -56,18 +71,16 @@ export const generateExample = onCall<GenerateExampleRequest, Promise<GenerateEx
 
     promptParts.push(`
 Requirements:
-- If the word has multiple meanings, provide one sentence for each distinct meaning
-- If the word has only one meaning, provide 2-3 sentences showing different contexts/usages
+${severalForms ? SEVERAL_FORMS_REQUIREMENTS : ONE_FORM_REQUIREMENTS}
 - Keep sentences at A2-B1 difficulty level (intermediate learner)
 - Each sentence should clearly demonstrate the word's meaning and typical usage
 - Use natural, everyday Polish
 - The word may be conjugated/declined as appropriate
-- Include a short "meaning" hint (1-2 words) when there are multiple meanings
 
 Respond with ONLY valid JSON (no markdown):
 { "examples": [{ "polish": "...", "english": "...", "meaning": "..." }, ...] }
 
-The "meaning" field is optional - only include it when distinguishing between different senses of the word.`);
+The "meaning" field is optional - only include it when the requirements above ask for it.`);
 
     return requestJsonCompletion<GenerateExampleResponse>(
       openai,
