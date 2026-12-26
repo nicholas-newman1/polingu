@@ -180,6 +180,25 @@ describe('adding, editing and deleting while online', () => {
       declension('a', 'kot', { hint: 'pet', number: 'Plural' })
     );
   });
+
+  test('so does an edit made while an earlier one is still uploading', async () => {
+    signIn(UID);
+    const path = `${userPath(UID, 'customDeclension')}/a`;
+    await customDeclensionStorage.add(declension('a', 'kot'));
+    const firstUpload = remote.hold('updateDoc');
+    const firstEdit = customDeclensionStorage.update('a', { number: 'Plural' });
+    await vi.waitFor(() => expect(remote.callsTo('updateDoc')).toHaveLength(1));
+    // The server adds audio meanwhile.
+    remote.seed(path, declension('a', 'kot', { audioUrl: 'kot.mp3' }));
+
+    await customDeclensionStorage.update('a', { hint: 'pet' });
+    firstUpload.release();
+    await firstEdit;
+
+    expect(remote.get(path)).toEqual(
+      declension('a', 'kot', { audioUrl: 'kot.mp3', hint: 'pet', number: 'Plural' })
+    );
+  });
 });
 
 describe('the storage for each kind of custom item', () => {
@@ -328,6 +347,64 @@ describe('changes made offline', () => {
     const delivered = await nextDelivery(vocabStorage().subscribe);
 
     expect(delivered).toEqual([word('custom_1', 'kot', { english: 'cat' })]);
+  });
+
+  test('an offline edit reaches the server along with an online edit made before the sync', async () => {
+    signIn(UID);
+    await vocabStorage().add(word('custom_1', 'kot', { notes: 'old note' }));
+    network.goOffline();
+    await vocabStorage().update('custom_1', { english: 'cat', notes: undefined });
+
+    network.goOnline();
+    await vocabStorage().update('custom_1', { gender: 'masculine' });
+
+    const both = word('custom_1', 'kot', { english: 'cat', gender: 'masculine' });
+    expect(remote.get(`${vocabPath}/custom_1`)).toEqual(both);
+    expect(await nextDelivery(vocabStorage().subscribe)).toEqual([both]);
+    expect(await syncPendingCustomCards()).toBe(0);
+  });
+
+  test('an item added offline can be edited online before the sync', async () => {
+    signIn(UID);
+    network.goOffline();
+    await vocabStorage().add(word('custom_1', 'kot'));
+
+    network.goOnline();
+    await vocabStorage().update('custom_1', { english: 'cat' });
+
+    expect(remote.get(`${vocabPath}/custom_1`)).toEqual(
+      word('custom_1', 'kot', { english: 'cat' })
+    );
+    expect(await syncPendingCustomCards()).toBe(0);
+  });
+
+  test('edits made to one item at the same moment are all kept', async () => {
+    signIn(UID);
+    await vocabStorage().add(word('custom_1', 'kot'));
+    network.goOffline();
+
+    await Promise.all([
+      vocabStorage().update('custom_1', { english: 'cat' }),
+      vocabStorage().update('custom_1', { notes: 'pet' }),
+    ]);
+
+    expect(await vocabStorage().load()).toEqual([
+      word('custom_1', 'kot', { english: 'cat', notes: 'pet' }),
+    ]);
+  });
+
+  test('a late edit does not bring back a deleted item', async () => {
+    signIn(UID);
+    await vocabStorage().add(word('custom_1', 'kot'));
+    network.goOffline();
+    await vocabStorage().delete('custom_1');
+    await vocabStorage().update('custom_1', { english: 'cat' });
+
+    expect(await vocabStorage().load()).toEqual([]);
+    network.goOnline();
+    await vocabStorage().update('custom_1', { english: 'cat' });
+    expect(await syncPendingCustomCards()).toBe(1);
+    expect(remote.list(vocabPath)).toEqual({});
   });
 
   test('edits, deletes and re-adds made while the sync is still busy with other items are kept', async () => {

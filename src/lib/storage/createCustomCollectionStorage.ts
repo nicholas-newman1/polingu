@@ -29,11 +29,13 @@ import { getCurrentUserId } from '../cachedAuth';
  *   - load():                 Fast cache read from IndexedDB.
  *   - subscribe(cb):          Firestore onSnapshot listener; updates IndexedDB and invokes cb on every snapshot.
  *   - add/update/delete:      Single-card writes; optimistically update IndexedDB, then sync to Firestore.
+ *   - uploadPending():        Uploads an item's waiting changes, before its server doc is changed by other means.
  *   - cacheServerChanges():   Records changes made to the server doc by other means in IndexedDB.
  *
  * Writes made offline stay flagged pendingSync=1 and are replayed by
- * syncPendingCustomCards, which runs with the other pending-data syncs. A write the
- * server refuses is undone on this device too, and the error is rethrown.
+ * syncPendingCustomCards, which runs with the other pending-data syncs, unless the item
+ * is edited online first: they then go up with that edit. A write the server refuses is
+ * undone on this device too, and the error is rethrown.
  */
 export interface CollectionStorage<T extends CustomItemBase> {
   load(): Promise<T[]>;
@@ -41,6 +43,7 @@ export interface CollectionStorage<T extends CustomItemBase> {
   add(item: T): Promise<void>;
   update(id: string, updates: Partial<T>): Promise<void>;
   delete(id: string): Promise<void>;
+  uploadPending(id: string): Promise<void>;
   cacheServerChanges(id: string, changes: Partial<T>): Promise<void>;
 }
 
@@ -53,10 +56,16 @@ async function readCachedItems<T>(collectionName: CustomCardCollection): Promise
   return rows.filter((r) => !r.pendingDelete).map((r) => r.data as T);
 }
 
-async function writeCacheItem<T extends CustomItemBase>(
+/** The learner to upload a change for straight away, or null for a guest or while offline. */
+function onlineUserId(): string | null {
+  return navigator.onLine ? getCurrentUserId() : null;
+}
+
+/** Caches an item edited on this device. `sent`: whether the edit is uploaded right after. */
+async function cacheEditedItem<T extends CustomItemBase>(
   collectionName: CustomCardCollection,
   item: T,
-  pendingSync: number
+  sent: boolean
 ): Promise<CustomCardRecord> {
   const record: CustomCardRecord = {
     compoundKey: compoundKey(collectionName, item.id),
@@ -64,8 +73,9 @@ async function writeCacheItem<T extends CustomItemBase>(
     cardId: item.id,
     data: item,
     lastModified: Date.now(),
-    pendingSync,
+    pendingSync: 1,
     pendingDelete: 0,
+    sent,
   };
   await userDb.customCards.put(record);
   return record;
@@ -125,8 +135,8 @@ async function uploadRow(userId: string, row: CustomCardRecord): Promise<void> {
  * Firestore. Returns how many changes reached the server.
  */
 export async function syncPendingCustomCards(): Promise<number> {
-  const userId = getCurrentUserId();
-  if (!userId || !navigator.onLine) return 0;
+  const userId = onlineUserId();
+  if (!userId) return 0;
 
   const pending = await userDb.customCards.where('pendingSync').equals(1).toArray();
   const keys = pending.map((r) => r.compoundKey);
@@ -204,10 +214,9 @@ export function createCustomCollectionStorage<T extends CustomItemBase>(
   async function add(item: T): Promise<void> {
     const cleaned = stripUndefined(normalize(item));
     const previous = await userDb.customCards.get(compoundKey(collectionName, item.id));
-    const record = await writeCacheItem(collectionName, cleaned, 1);
-
-    const userId = getCurrentUserId();
-    if (!userId || !navigator.onLine) return;
+    const userId = onlineUserId();
+    const record = await cacheEditedItem(collectionName, cleaned, userId !== null);
+    if (!userId) return;
 
     try {
       const ref = doc(db, 'users', userId, collectionName, item.id);
@@ -222,26 +231,31 @@ export function createCustomCollectionStorage<T extends CustomItemBase>(
 
   /** Fields set to `undefined` in `updates` are removed, here and on the server. */
   async function update(id: string, updates: Partial<T>): Promise<void> {
-    const existing = await userDb.customCards.get(compoundKey(collectionName, id));
-    if (!existing) return;
-    const merged = normalize({ ...(existing.data as T), ...updates });
-    const cleaned = stripUndefined(merged);
-    const record = await writeCacheItem(collectionName, cleaned, 1);
+    const userId = onlineUserId();
+    const { record, previous } = await userDb.transaction('rw', userDb.customCards, async () => {
+      const existing = await userDb.customCards.get(compoundKey(collectionName, id));
+      if (!existing || existing.pendingDelete) return {};
+      const item = stripUndefined(normalize({ ...(existing.data as T), ...updates }));
+      const edited = await cacheEditedItem(collectionName, item, userId !== null);
+      return { record: edited, previous: existing };
+    });
+    if (!record || !userId) return;
 
-    const userId = getCurrentUserId();
-    if (!userId || !navigator.onLine) return;
-
-    // Only the given fields go to the server, normalized as they were cached.
-    const changes = Object.fromEntries(
-      Object.keys(updates).map((key) => [key, merged[key as keyof T]])
-    );
+    const item = record.data as Record<string, unknown>;
     try {
       const ref = doc(db, 'users', userId, collectionName, id);
-      await updateDoc(ref, undefinedToDeleteField(changes));
+      if (previous.pendingSync && !previous.sent) {
+        // The server still lacks changes made offline, or the item itself, so all of it goes.
+        await setDoc(ref, item);
+      } else {
+        // Only the given fields go to the server, normalized as they were cached.
+        const changes = Object.fromEntries(Object.keys(updates).map((key) => [key, item[key]]));
+        await updateDoc(ref, undefinedToDeleteField(changes));
+      }
       await markSyncedIfUnchanged(userDb.customCards, record.compoundKey, record);
     } catch (e) {
       console.error(`Failed to update ${collectionName}/${id}:`, e);
-      await restoreIfUnchanged(record, existing);
+      await restoreIfUnchanged(record, previous);
       throw e;
     }
   }
@@ -269,6 +283,13 @@ export function createCustomCollectionStorage<T extends CustomItemBase>(
     }
   }
 
+  /** Firestore sends writes in order, so any already on their way have arrived too once this resolves. */
+  async function uploadPending(id: string): Promise<void> {
+    const userId = onlineUserId();
+    const row = await userDb.customCards.get(compoundKey(collectionName, id));
+    if (userId && row?.pendingSync) await uploadRow(userId, row);
+  }
+
   /** A row with changes still to upload stays pending: it is uploaded whole, so it needs these too. */
   async function cacheServerChanges(id: string, changes: Partial<T>): Promise<void> {
     await userDb.transaction('rw', userDb.customCards, async () => {
@@ -277,5 +298,13 @@ export function createCustomCollectionStorage<T extends CustomItemBase>(
     });
   }
 
-  return { load, subscribe, add, update, delete: remove, cacheServerChanges };
+  return {
+    load,
+    subscribe,
+    add,
+    update,
+    delete: remove,
+    uploadPending,
+    cacheServerChanges,
+  };
 }

@@ -18,6 +18,7 @@ export interface CustomCardRecord {
   lastModified: number;
   pendingSync: number; // 1 = needs sync, 0 = synced
   pendingDelete: number; // 1 = queued delete to Firestore, 0 = normal
+  sent?: boolean; // whether Firestore was given every edit, so not after one made offline
 }
 
 export type ReviewCardCollection =

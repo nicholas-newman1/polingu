@@ -84,6 +84,20 @@ describe('addVocabularyExamples', () => {
     expect(remote.get(path)).toEqual({ ...kawa, english: 'black coffee', examples: [sleeps] });
   });
 
+  test('sentences a custom word was given offline are kept', async () => {
+    signIn('learner-a');
+    const path = userPath('learner-a', 'customVocabulary', 'custom_1');
+    await customVocabularyStorage.add(kawa as CustomVocabularyWord);
+    network.goOffline();
+    await customVocabularyStorage.update('custom_1', { examples: [sleeps] });
+    network.goOnline();
+
+    expect(await addVocabularyExamples(kawa, [eats])).toEqual([sleeps, eats]);
+    await syncPendingCustomCards();
+    expect(remote.get(path)).toEqual({ ...kawa, examples: [sleeps, eats] });
+    expect(await customVocabularyStorage.load()).toEqual([{ ...kawa, examples: [sleeps, eats] }]);
+  });
+
   test('a built-in word’s offline copy gets the examples too', async () => {
     signIn();
     remote.seed('vocabulary/1', { ...kot });
@@ -140,6 +154,22 @@ describe('setExamplesSkipped', () => {
     await setExamplesSkipped(kawa, true);
     await syncPendingCustomCards();
     expect(remote.get(path)).toEqual({ ...kawa, english: 'black coffee', examplesSkipped: true });
+  });
+
+  test('a custom word added offline can be skipped or given sentences before it has synced', async () => {
+    signIn('learner-a');
+    network.goOffline();
+    await customVocabularyStorage.add(kawa as CustomVocabularyWord);
+    const herbata = { ...kawa, id: 'custom_2', polish: 'herbata', english: 'tea' };
+    await customVocabularyStorage.add(herbata as CustomVocabularyWord);
+    network.goOnline();
+
+    await setExamplesSkipped(kawa, true);
+    await addVocabularyExamples(herbata, [sleeps]);
+    expect(remote.list(userPath('learner-a', 'customVocabulary'))).toEqual({
+      custom_1: { ...kawa, examplesSkipped: true },
+      custom_2: { ...herbata, examples: [sleeps] },
+    });
   });
 
   test('a refused change leaves the offline copy alone', async () => {

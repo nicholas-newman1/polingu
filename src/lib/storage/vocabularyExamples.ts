@@ -14,10 +14,15 @@ export function hasExampleSentence({ examples }: Pick<VocabularyWord, 'examples'
   return (examples ?? []).some(isComplete);
 }
 
-function wordRef({ id, isCustom }: VocabularyWord) {
+/**
+ * The word's document on the server. Changes to a custom word still waiting on this device
+ * are uploaded first: the server may lack examples they added, or even the word.
+ */
+async function syncedWordRef({ id, isCustom }: VocabularyWord) {
   if (!isCustom) return doc(db, 'vocabulary', String(id));
   const userId = getCurrentUserId();
   if (!userId) throw new Error('Not signed in');
+  await customVocabularyStorage.uploadPending(String(id));
   return doc(db, 'users', userId, 'customVocabulary', String(id));
 }
 
@@ -33,7 +38,7 @@ export async function addVocabularyExamples(
   word: VocabularyWord,
   added: ExampleSentence[]
 ): Promise<ExampleSentence[]> {
-  const ref = wordRef(word);
+  const ref = await syncedWordRef(word);
   const examples = await runUserTransaction(async (tx) => {
     const snapshot = await tx.get(ref);
     if (!snapshot.exists()) throw new Error(`${ref.path} no longer exists`);
@@ -52,7 +57,7 @@ export async function setExamplesSkipped(
   word: VocabularyWord,
   examplesSkipped: boolean
 ): Promise<void> {
-  await updateDoc(wordRef(word), { examplesSkipped });
+  await updateDoc(await syncedWordRef(word), { examplesSkipped });
   await cacheChanges(word, { examplesSkipped });
 }
 
