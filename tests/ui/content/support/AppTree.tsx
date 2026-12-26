@@ -35,6 +35,7 @@ import { LibraryPage } from '../../../../src/pages/LibraryPage';
 import { ReaderPage } from '../../../../src/pages/ReaderPage';
 import { SentenceGeneratorPage } from '../../../../src/pages/SentenceGenerator';
 import { AdminContentPage } from '../../../../src/pages/AdminContentPage';
+import { MissingSentencesPage } from '../../../../src/pages/MissingSentencesPage';
 import { ConjugationPage } from '../../../../src/pages/ConjugationPage';
 import { DashboardPage } from '../../../../src/pages/DashboardPage';
 import { useReviewDataLoading } from '../../../../src/hooks/useReviewData';
@@ -117,6 +118,10 @@ export function App({ route }: { route: string }) {
                                   <Route
                                     path="/admin/generator"
                                     element={<SentenceGeneratorPage />}
+                                  />
+                                  <Route
+                                    path="/admin/missing-sentences"
+                                    element={<MissingSentencesPage />}
                                   />
                                   <Route
                                     path="/admin/content"

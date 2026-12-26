@@ -24,7 +24,7 @@ export interface VocabularyContextType {
   customWords: CustomVocabularyWord[];
   systemWords: VocabularyWord[];
   setCustomWords: Dispatch<SetStateAction<CustomVocabularyWord[]>>;
-  setSystemWords: (words: VocabularyWord[]) => void;
+  setSystemWords: Dispatch<SetStateAction<VocabularyWord[]>>;
 }
 
 export const VocabularyContext = createContext<VocabularyContextType | null>(null);

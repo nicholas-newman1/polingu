@@ -23,6 +23,7 @@ import {
   updateSystemVocabularyWord,
   deleteSystemVocabularyWord,
 } from '../../lib/storage/systemVocabulary';
+import { addVocabularyExamples } from '../../lib/storage/vocabularyExamples';
 import { vocabularyDeck } from '../../lib/reviewSession/reviewDecks';
 import { useAuthContext } from '../../contexts/AuthContext';
 import { useCustomItemWrites } from '../../hooks/useCustomItemWrites';
@@ -170,9 +171,9 @@ export function VocabularyPage({ mode }: VocabularyPageProps) {
     if (!word || newExamples.length === 0 || !canModify(word)) return;
     const examples = [...(word.examples ?? []), ...newExamples];
     updateWordEverywhere(word, { examples });
-    return saveWord(word, { examples }, () =>
-      updateSystemVocabularyWord(word.id as number, { examples })
-    );
+    return saveWord(word, { examples }, async () => {
+      await addVocabularyExamples(word, newExamples);
+    });
   };
 
   const isLoading = loading || !session.isBuilt;

@@ -39,7 +39,12 @@ import { ListeningPlayerPage } from './pages/ListeningPlayerPage';
 import { setUpDevMute } from './lib/devMute';
 import { reloadOnStaleBuild, rootErrorOptions, startErrorReporting } from './lib/errorReporting';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
-import { ReaderPage, SentenceGeneratorPage, AdminContentPage } from './pages/lazyPages';
+import {
+  ReaderPage,
+  SentenceGeneratorPage,
+  AdminContentPage,
+  MissingSentencesPage,
+} from './pages/lazyPages';
 import { PrivacyPolicyPage } from './pages/legal/PrivacyPolicyPage';
 import { TermsPage } from './pages/legal/TermsPage';
 
@@ -136,6 +141,10 @@ createRoot(document.getElementById('root')!, rootErrorOptions).render(
                                     <Route
                                       path="/admin/generator"
                                       element={<SentenceGeneratorPage />}
+                                    />
+                                    <Route
+                                      path="/admin/missing-sentences"
+                                      element={<MissingSentencesPage />}
                                     />
                                     <Route
                                       path="/admin/content"

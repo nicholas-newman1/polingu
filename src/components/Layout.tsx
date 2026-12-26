@@ -93,6 +93,7 @@ const PAGE_TITLES: Record<string, string> = {
   '/listen/play': 'Listening',
   '/settings': 'Settings',
   '/admin/generator': 'Sentence Generator',
+  '/admin/missing-sentences': 'Missing Sentences',
 };
 
 /**

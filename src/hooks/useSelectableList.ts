@@ -27,6 +27,13 @@ export function useSelectableList<T>() {
     });
   }, []);
 
+  const remove = useCallback((index: number) => {
+    setItems((prev) => prev.filter((_, i) => i !== index));
+    setSelected(
+      (prev) => new Set([...prev].filter((i) => i !== index).map((i) => (i > index ? i - 1 : i)))
+    );
+  }, []);
+
   const removeSelected = useCallback(() => {
     setItems((prev) => prev.filter((_, i) => !selected.has(i)));
     setSelected(new Set());
@@ -34,5 +41,5 @@ export function useSelectableList<T>() {
 
   const selectedItems = useMemo(() => items.filter((_, i) => selected.has(i)), [items, selected]);
 
-  return { items, selected, selectedItems, show, clear, toggle, removeSelected };
+  return { items, selected, selectedItems, show, clear, toggle, remove, removeSelected };
 }

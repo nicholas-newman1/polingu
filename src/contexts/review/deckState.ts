@@ -192,7 +192,7 @@ export function useCustomItems<T>(
 }
 
 /** State that starts from `loaded` and takes each newly loaded value. */
-export function useLoadedState<T>(loaded: T): [T, (value: T) => void] {
+export function useLoadedState<T>(loaded: T): [T, Dispatch<SetStateAction<T>>] {
   const [value, setValue] = useState(loaded);
   useSyncProps({ loaded }, () => setValue(loaded));
   return [value, setValue];

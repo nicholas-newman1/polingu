@@ -8,6 +8,7 @@ import MenuBook from '@mui/icons-material/MenuBook';
 import Headphones from '@mui/icons-material/Headphones';
 import Storage from '@mui/icons-material/Storage';
 import AutoAwesome from '@mui/icons-material/AutoAwesome';
+import PlaylistAdd from '@mui/icons-material/PlaylistAdd';
 import type { ReviewDeckName } from '../hooks/useProgressStats';
 
 type ColorKey = 'primary' | 'info' | 'success' | 'warning' | 'secondary' | 'error';
@@ -175,5 +176,13 @@ export const ADMIN_NAV_ITEMS: ExtraNavItem[] = [
     description: 'Generate & curate sentences',
     fullDescription: 'Generate, browse and curate the built-in sentences',
     colorKey: 'primary',
+  },
+  {
+    path: '/admin/missing-sentences',
+    icon: PlaylistAdd,
+    label: 'Missing Sentences',
+    description: 'Words without examples',
+    fullDescription: 'Add example sentences to the vocabulary cards that have none',
+    colorKey: 'info',
   },
 ];

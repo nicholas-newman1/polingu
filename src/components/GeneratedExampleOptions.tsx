@@ -1,4 +1,5 @@
-import { Box, Checkbox, Stack, Typography } from '@mui/material';
+import { Box, Checkbox, IconButton, Stack, Typography } from '@mui/material';
+import EditIcon from '@mui/icons-material/Edit';
 import { styled } from '../lib/styled';
 import { alpha } from '../lib/theme';
 import type { GeneratedExample } from '../lib/generateExample';
@@ -19,6 +20,8 @@ interface GeneratedExampleOptionsProps {
   examples: GeneratedExample[];
   selected: Set<number>;
   onToggle: (index: number) => void;
+  /** Gives each example an edit button. */
+  onEdit?: (index: number) => void;
   dataQa?: string;
 }
 
@@ -26,6 +29,7 @@ export function GeneratedExampleOptions({
   examples,
   selected,
   onToggle,
+  onEdit,
   dataQa,
 }: GeneratedExampleOptionsProps) {
   return (
@@ -56,6 +60,18 @@ export function GeneratedExampleOptions({
               </Typography>
             )}
           </Box>
+          {onEdit && (
+            <IconButton
+              size="small"
+              aria-label={`edit ${example.polish}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                onEdit(index);
+              }}
+            >
+              <EditIcon fontSize="small" />
+            </IconButton>
+          )}
         </OptionRow>
       ))}
     </Stack>

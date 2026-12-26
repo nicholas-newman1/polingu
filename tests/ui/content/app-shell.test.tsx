@@ -210,6 +210,12 @@ describe('Admin-only pages', () => {
     expect(app.location()).toBe('/dashboard');
   });
 
+  test('learners opening the missing sentences page are sent to the dashboard', async () => {
+    const app = renderApp('/admin/missing-sentences');
+    expect(await screen.findByText('Dashboard page')).toBeInTheDocument();
+    expect(app.location()).toBe('/dashboard');
+  });
+
   test('admins see an admin section on the dashboard that opens the admin pages', async () => {
     const app = renderApp('/dashboard', { account: ADMIN });
     await screen.findByText('Dashboard page');
@@ -222,6 +228,10 @@ describe('Admin-only pages', () => {
     fireEvent.click(await screen.findByRole('button', { name: /^Generator/ }));
     expect(await screen.findByRole('tab', { name: 'Generate' })).toBeInTheDocument();
     expect(app.location()).toBe('/admin/generator');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Home' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Missing Sentences/ }));
+    await waitFor(() => expect(app.location()).toBe('/admin/missing-sentences'));
   });
 
   test('admin rights are not granted while offline, when they cannot be checked', async () => {

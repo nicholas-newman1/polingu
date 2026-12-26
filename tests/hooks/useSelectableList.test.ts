@@ -31,6 +31,15 @@ test('removing the selection keeps only the unselected items, with nothing selec
   expect(list().selectedItems).toEqual([]);
 });
 
+test('removing one item keeps the others selected or not as they were', () => {
+  const { list } = renderList(['a', 'b', 'c', 'd']);
+  act(() => list().toggle(2));
+  act(() => list().remove(1));
+
+  expect(list().items).toEqual(['a', 'c', 'd']);
+  expect(list().selectedItems).toEqual(['a', 'd']);
+});
+
 test('showing new items replaces the old ones and selects all of them', () => {
   const { list } = renderList(['a', 'b', 'c']);
   act(() => list().toggle(0));

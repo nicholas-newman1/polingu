@@ -10,3 +10,6 @@ export const SentenceGeneratorPage = lazy(() =>
 export const AdminContentPage = lazy(() =>
   import('./AdminContentPage').then((m) => ({ default: m.AdminContentPage }))
 );
+export const MissingSentencesPage = lazy(() =>
+  import('./MissingSentencesPage').then((m) => ({ default: m.MissingSentencesPage }))
+);
