@@ -25,6 +25,7 @@ import { getCurrentUserId } from '../cachedAuth';
  *   - load():                 Fast cache read from IndexedDB.
  *   - subscribe(cb):          Firestore onSnapshot listener; updates IndexedDB and invokes cb on every snapshot.
  *   - add/update/delete:      Single-card writes; optimistically update IndexedDB, then sync to Firestore.
+ *   - cacheServerChanges():   Records changes made to the server doc by other means in IndexedDB.
  *
  * Writes made offline stay flagged pendingSync=1 and are replayed by
  * syncPendingCustomCards, which runs with the other pending-data syncs. A write the
@@ -36,6 +37,7 @@ export interface CollectionStorage<T extends CustomItemBase> {
   add(item: T): Promise<void>;
   update(id: string, updates: Partial<T>): Promise<void>;
   delete(id: string): Promise<void>;
+  cacheServerChanges(id: string, changes: Partial<T>): Promise<void>;
 }
 
 function compoundKey(collectionName: CustomCardCollection, cardId: string): string {
@@ -267,5 +269,13 @@ export function createCustomCollectionStorage<T extends CustomItemBase>(
     }
   }
 
-  return { load, subscribe, add, update, delete: remove };
+  /** A row with changes still to upload stays pending: it is uploaded whole, so it needs these too. */
+  async function cacheServerChanges(id: string, changes: Partial<T>): Promise<void> {
+    await userDb.transaction('rw', userDb.customCards, async () => {
+      const row = await userDb.customCards.get(compoundKey(collectionName, id));
+      if (row) await userDb.customCards.put({ ...row, data: { ...(row.data as T), ...changes } });
+    });
+  }
+
+  return { load, subscribe, add, update, delete: remove, cacheServerChanges };
 }

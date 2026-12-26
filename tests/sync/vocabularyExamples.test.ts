@@ -3,8 +3,10 @@ import {
   addVocabularyExamples,
   hasExampleSentence,
 } from '../../src/lib/storage/vocabularyExamples';
+import { customVocabularyStorage } from '../../src/lib/storage/customVocabulary';
+import { syncPendingCustomCards } from '../../src/lib/storage/createCustomCollectionStorage';
 import { contentDb } from '../../src/lib/offlineDb/contentDb';
-import type { VocabularyWord } from '../../src/types/vocabulary';
+import type { CustomVocabularyWord, VocabularyWord } from '../../src/types/vocabulary';
 import { remote } from './support/fakeFirestore';
 import { network, setupSyncTests, signIn, userPath } from './support/harness';
 
@@ -50,6 +52,14 @@ describe('addVocabularyExamples', () => {
     expect(remote.get('vocabulary/1')?.examples).toEqual([sleeps, eats]);
   });
 
+  test('a sentence the word has only the Polish of is still added', async () => {
+    signIn();
+    const polishOnly = { id: 'e0', polish: sleeps.polish, english: '' };
+    remote.seed('vocabulary/1', { ...kot, examples: [polishOnly] });
+
+    expect(await addVocabularyExamples(kot, [sleeps])).toEqual([polishOnly, sleeps]);
+  });
+
   test('a custom word is saved among the learner’s own words', async () => {
     signIn('learner-a');
     const path = userPath('learner-a', 'customVocabulary', 'custom_1');
@@ -58,6 +68,19 @@ describe('addVocabularyExamples', () => {
     await addVocabularyExamples(kawa, [{ id: 'e1', polish: 'Piję kawę.', english: 'I drink it.' }]);
     expect(remote.get(path)?.examples).toHaveLength(1);
     expect(remote.get('vocabulary/custom_1')).toBeUndefined();
+  });
+
+  test('a custom word edited offline keeps its unsynced edit and gets the examples', async () => {
+    signIn('learner-a');
+    const path = userPath('learner-a', 'customVocabulary', 'custom_1');
+    remote.seed(path, { ...kawa });
+    network.goOffline();
+    await customVocabularyStorage.add({ ...kawa, english: 'black coffee' } as CustomVocabularyWord);
+    network.goOnline();
+
+    await addVocabularyExamples(kawa, [sleeps]);
+    await syncPendingCustomCards();
+    expect(remote.get(path)).toEqual({ ...kawa, english: 'black coffee', examples: [sleeps] });
   });
 
   test('a built-in word’s offline copy gets the examples too', async () => {

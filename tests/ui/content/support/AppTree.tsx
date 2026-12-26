@@ -36,6 +36,7 @@ import { ReaderPage } from '../../../../src/pages/ReaderPage';
 import { SentenceGeneratorPage } from '../../../../src/pages/SentenceGenerator';
 import { AdminContentPage } from '../../../../src/pages/AdminContentPage';
 import { MissingSentencesPage } from '../../../../src/pages/MissingSentencesPage';
+import { VocabularyPage } from '../../../../src/pages/VocabularyPage';
 import { ConjugationPage } from '../../../../src/pages/ConjugationPage';
 import { DashboardPage } from '../../../../src/pages/DashboardPage';
 import { useReviewDataLoading } from '../../../../src/hooks/useReviewData';
@@ -105,6 +106,10 @@ export function App({ route }: { route: string }) {
                                   <Route
                                     path="/conjugation/recognition"
                                     element={<ConjugationPage mode="pl-to-en" />}
+                                  />
+                                  <Route
+                                    path="/vocabulary/recognition"
+                                    element={<VocabularyPage mode="pl-to-en" />}
                                   />
                                   <Route path="/my-vocabulary" element={<CustomVocabularyPage />} />
                                   <Route

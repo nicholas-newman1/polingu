@@ -23,9 +23,9 @@ import {
   updateSystemVocabularyWord,
   deleteSystemVocabularyWord,
 } from '../../lib/storage/systemVocabulary';
-import { addVocabularyExamples } from '../../lib/storage/vocabularyExamples';
 import { vocabularyDeck } from '../../lib/reviewSession/reviewDecks';
 import { useAuthContext } from '../../contexts/AuthContext';
+import { useAddVocabularyExamples } from '../../hooks/useAddVocabularyExamples';
 import { useCustomItemWrites } from '../../hooks/useCustomItemWrites';
 import { useSaveError } from '../../hooks/useSaveError';
 import { useSnackbar } from '../../contexts/SnackbarContext';
@@ -51,6 +51,7 @@ export function VocabularyPage({ mode }: VocabularyPageProps) {
   const { progress, words, customWords, systemWords, setCustomWords, setSystemWords } =
     useVocabulary();
   const customWrites = useCustomItemWrites(customVocabularyStorage, setCustomWords);
+  const addExamples = useAddVocabularyExamples();
 
   const { start: startListening, settings: listeningSettings } = useListening();
 
@@ -166,14 +167,17 @@ export function VocabularyPage({ mode }: VocabularyPageProps) {
     return true;
   };
 
-  const handleSaveGeneratedSentences = (newExamples: ExampleSentence[]) => {
+  const handleSaveGeneratedSentences = async (newExamples: ExampleSentence[]) => {
     const word = generateSentencesForWord;
     if (!word || newExamples.length === 0 || !canModify(word)) return;
-    const examples = [...(word.examples ?? []), ...newExamples];
-    updateWordEverywhere(word, { examples });
-    return saveWord(word, { examples }, async () => {
-      await addVocabularyExamples(word, newExamples);
-    });
+    // Offline, only a custom word can be saved: on this device, to be uploaded later.
+    if (word.isCustom === true && !navigator.onLine) {
+      const current = customWords.find((w) => w.id === word.id) ?? word;
+      const examples = [...(current.examples ?? []), ...newExamples];
+      updateWordEverywhere(word, { examples });
+      return customWrites.update(word.id as string, { examples });
+    }
+    updateWordEverywhere(word, { examples: await addExamples(word, newExamples) });
   };
 
   const isLoading = loading || !session.isBuilt;

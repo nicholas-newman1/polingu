@@ -1,7 +1,8 @@
 import { describe, expect, test, vi } from 'vitest';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import {
   callables,
+  quiesce,
   renderApp,
   renderInShell,
   setupUiTests,
@@ -9,8 +10,18 @@ import {
   ADMIN,
   LEARNER,
 } from './support/app';
-import { seedCustom, word } from './support/data';
-import { choose, findDialog, press, rowWith, settle, type } from './support/ui';
+import { seedCustom, userPath, word } from './support/data';
+import { remote } from './support/firestore';
+import {
+  choose,
+  findDialog,
+  press,
+  rowWith,
+  settle,
+  type,
+  waitForDialogsToClose,
+} from './support/ui';
+import { network } from '../../sync/support/harness';
 import { AddVocabularyModal } from '../../../src/components/AddVocabularyModal';
 import { SuggestVocabularyExamplesModal } from '../../../src/components/SuggestVocabularyExamplesModal';
 import type { VocabularyWord } from '../../../src/types/vocabulary';
@@ -277,6 +288,64 @@ describe('Suggest Example Sentences dialog', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Skip' }));
     expect(onClose).toHaveBeenCalled();
     expect(onSave).not.toHaveBeenCalled();
+  });
+});
+
+describe('Sentences suggested while reviewing vocabulary', () => {
+  const elsewhere = { id: 'e9', polish: 'Lubię kawę.', english: 'I like coffee.' };
+  const kawa = { id: 1, polish: 'kawa', english: 'coffee' };
+  const own = word('custom_1', 'kawa', 'coffee');
+
+  async function openCard(path: string, data: object) {
+    exampleService([{ polish: 'Piję kawę.', english: 'I drink coffee.' }]);
+    remote.seed(path, { ...data });
+    renderApp('/vocabulary/recognition', { account: ADMIN });
+    fireEvent.click(await screen.findByRole('button', { name: 'Reveal Answer' }));
+    await act(quiesce);
+  }
+
+  async function saveSuggestion() {
+    fireEvent.click(await screen.findByRole('button', { name: 'Generate sentences' }));
+    const dialog = await findDialog('Suggest Example Sentences');
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'Accept Selected (1)' }));
+    await press(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitForDialogsToClose();
+    await act(quiesce);
+  }
+
+  const ownPath = userPath(ADMIN.uid, 'customVocabulary', own.id);
+  const suggested = { id: expect.any(String), polish: 'Piję kawę.', english: 'I drink coffee.' };
+
+  test.each([
+    ['a built-in word', 'vocabulary/1', kawa],
+    ['an own word', ownPath, own],
+  ])('join the ones added elsewhere to %s since the card was dealt', async (_case, path, data) => {
+    await openCard(path, data);
+    await act(async () => {
+      remote.seed(path, { ...data, examples: [elsewhere] });
+      await quiesce();
+    });
+    await saveSuggestion();
+
+    expect(remote.get(path)?.examples).toEqual([elsewhere, suggested]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Example sentences' }));
+    expect(screen.getByRole('region', { name: 'Example sentences' })).toHaveTextContent(
+      'Lubię kawę.'
+    );
+  });
+
+  test('an own word’s sentence saved offline is uploaded later', async () => {
+    await openCard(ownPath, own);
+    network.goOffline();
+    await saveSuggestion();
+    expect(remote.get(ownPath)?.examples).toBeUndefined();
+
+    network.goOnline();
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+      await quiesce();
+    });
+    await waitFor(() => expect(remote.get(ownPath)?.examples).toEqual([suggested]));
   });
 });
 

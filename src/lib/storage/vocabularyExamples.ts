@@ -2,12 +2,16 @@ import { doc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { getCurrentUserId } from '../cachedAuth';
 import { contentDb } from '../offlineDb/contentDb';
+import { customVocabularyStorage } from './customVocabulary';
 import { runUserTransaction } from './runUserTransaction';
 import type { ExampleSentence, VocabularyWord } from '../../types/vocabulary';
 
-/** Whether a word has an example sentence with both its Polish and its English. */
+/** Whether an example has both its Polish and its English. */
+const isComplete = ({ polish, english }: ExampleSentence) =>
+  Boolean(polish?.trim() && english?.trim());
+
 export function hasExampleSentence({ examples }: Pick<VocabularyWord, 'examples'>): boolean {
-  return (examples ?? []).some((ex) => Boolean(ex.polish?.trim() && ex.english?.trim()));
+  return (examples ?? []).some(isComplete);
 }
 
 function wordRef({ id, isCustom }: VocabularyWord) {
@@ -34,20 +38,21 @@ export async function addVocabularyExamples(
     const snapshot = await tx.get(ref);
     if (!snapshot.exists()) throw new Error(`${ref.path} no longer exists`);
     const current = (snapshot.data().examples ?? []) as ExampleSentence[];
-    const known = new Set(current.map((ex) => ex.polish?.trim()));
+    const known = new Set(current.filter(isComplete).map((ex) => ex.polish.trim()));
     const next = [...current, ...added.filter((ex) => !known.has(ex.polish.trim()))];
     tx.update(ref, { examples: next });
     return next;
   });
-  if (!word.isCustom) await updateCachedWord(word, examples);
+  await cacheExamples(word, examples);
   return examples;
 }
 
-/** Built-in words load from this cache before they sync, so a reload shows the examples at once. */
-async function updateCachedWord({ id }: VocabularyWord, examples: ExampleSentence[]) {
+/** The app loads words from their offline copy before it syncs, so a reload shows the examples at once. */
+async function cacheExamples({ id, isCustom }: VocabularyWord, examples: ExampleSentence[]) {
   try {
-    await contentDb.vocabulary.update(id, { examples });
+    if (isCustom) await customVocabularyStorage.cacheServerChanges(String(id), { examples });
+    else await contentDb.vocabulary.update(id, { examples });
   } catch (e) {
-    console.error(`Failed to cache the examples of vocabulary/${id}:`, e);
+    console.error(`Failed to cache the examples of word ${id}:`, e);
   }
 }
