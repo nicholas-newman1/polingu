@@ -15,7 +15,7 @@ import {
   State,
   type Item,
 } from './fixtures';
-import { fsrsCard } from '../helpers/fsrs';
+import { fsrsCard, inDays } from '../helpers/fsrs';
 
 beforeEach(() => freezeTime());
 
@@ -151,19 +151,60 @@ describe.each(MODULES)('$name review early', (module) => {
   });
 });
 
-describe.each(MODULES.filter((m) => !m.hasCustomCards))('$name review order', (module) => {
-  test('reviews are ordered by due date, most overdue first', () => {
+/** A graduated card due today, `hours` from now (negative for earlier today; NOW is 15:00). */
+const dueToday = (hours: number) => graduated(hours / 24);
+
+describe.each(MODULES)('$name review order', (module) => {
+  test('with nothing left over from an earlier day, reviews are ordered by due date', () => {
     const items: Item[] = [
-      { id: 'learning-in-10-min', card: learning(10) },
-      { id: 'overdue-1-day', card: graduated(-1) },
-      { id: 'overdue-6-days', card: graduated(-6) },
-      { id: 'overdue-3-days', card: graduated(-3) },
+      { id: 'due-in-2-hours', card: dueToday(2) },
+      { id: 'due-3-hours-ago', card: dueToday(-3) },
+      // Introduced yesterday: its 10-minute step has passed, which is not falling behind.
+      { id: 'learning-since-yesterday', card: learning(-20 * 60) },
+      { id: 'due-9-hours-ago', card: dueToday(-9) },
     ];
     expect(module.session(items, 10).review).toEqual([
-      'overdue-6-days',
-      'overdue-3-days',
+      'learning-since-yesterday',
+      'due-9-hours-ago',
+      'due-3-hours-ago',
+      'due-in-2-hours',
+    ]);
+  });
+
+  test('when behind, the likeliest remembered come first, whoever made them', () => {
+    /** A graduated card with the given stability, last reviewed `days` ago and overdue since. */
+    const reviewed = (days: number, stability: number) =>
+      fsrsCard(State.Review, inDays(-1), { stability, last_review: inDays(-days) });
+    const items: Item[] = [
+      { id: 'custom-long-overdue', custom: true, card: reviewed(60, 5) },
+      { id: 'well-known', card: reviewed(90, 100) },
+      { id: 'custom-just-overdue', custom: true, card: reviewed(12, 10) },
+      { id: 'overdue', card: reviewed(30, 10) },
+    ];
+    expect(module.session(items, 10).review).toEqual([
+      'well-known',
+      'custom-just-overdue',
+      'overdue',
+      'custom-long-overdue',
+    ]);
+  });
+
+  test('when behind, cards missed earlier today wait until after the backlog', () => {
+    const missedToday = (minutesAgo: number) =>
+      fsrsCard(State.Relearning, inMinutes(10 - minutesAgo), {
+        last_review: inMinutes(-minutesAgo),
+      });
+    const items: Item[] = [
+      { id: 'missed-5-min-ago', card: missedToday(5) },
+      { id: 'missed-an-hour-ago', card: missedToday(60) },
+      { id: 'overdue-6-days', card: graduated(-6) },
+      { id: 'overdue-1-day', card: graduated(-1) },
+    ];
+    expect(module.session(items, 10).review).toEqual([
       'overdue-1-day',
-      'learning-in-10-min',
+      'overdue-6-days',
+      'missed-an-hour-ago',
+      'missed-5-min-ago',
     ]);
   });
 });
@@ -171,17 +212,17 @@ describe.each(MODULES.filter((m) => !m.hasCustomCards))('$name review order', (m
 describe.each(MODULES.filter((m) => m.hasCustomCards))('$name custom cards', (module) => {
   test('custom reviews come before built-in ones, each group ordered by due date', () => {
     const items: Item[] = [
-      { id: 'system-overdue-9', card: graduated(-9) },
-      { id: 'custom-overdue-1', custom: true, card: graduated(-1) },
+      { id: 'system-due-9-hours-ago', card: dueToday(-9) },
+      { id: 'custom-due-1-hour-ago', custom: true, card: dueToday(-1) },
       { id: 'system-learning', card: learning(10) },
-      { id: 'custom-overdue-4', custom: true, card: graduated(-4) },
-      { id: 'system-overdue-2', card: graduated(-2) },
+      { id: 'custom-due-4-hours-ago', custom: true, card: dueToday(-4) },
+      { id: 'system-due-2-hours-ago', card: dueToday(-2) },
     ];
     expect(module.session(items, 10).review).toEqual([
-      'custom-overdue-4',
-      'custom-overdue-1',
-      'system-overdue-9',
-      'system-overdue-2',
+      'custom-due-4-hours-ago',
+      'custom-due-1-hour-ago',
+      'system-due-9-hours-ago',
+      'system-due-2-hours-ago',
       'system-learning',
     ]);
   });

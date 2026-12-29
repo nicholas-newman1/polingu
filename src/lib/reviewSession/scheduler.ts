@@ -3,19 +3,23 @@
  * items map to ids, review data and session cards; the rules for what is due
  * and in which order are the same for all of them:
  *
- * - Reviews: due and learning cards not yet reviewed today, soonest due first.
+ * - Reviews: due and learning cards not yet reviewed today, soonest due first; while the
+ *   learner is behind, the likeliest remembered first instead (orderForCatchingUp).
  * - New cards: unseen cards not yet introduced today, capped by the daily limit.
  *   Cards the learner asked to study next come first (latest request first),
  *   then deck order, or shuffled for decks that shuffle.
  * - Review early: graduated cards not yet due and not reviewed today.
- * - Learner-made cards come before built-in ones in every list.
+ * - Learner-made cards come before built-in ones in every list except when catching up.
  * - Filters, where a deck has them, limit new cards and review early; due
  *   reviews always appear.
  */
+import { State } from 'ts-fsrs';
 import type { CardReviewData, ReviewDataStore, SessionId } from '../../types/common';
 import getReviewBucket, { type ReviewBucket } from '../fsrsUtils/getReviewBucket';
+import recallChance from '../fsrsUtils/recallChance';
 import isPracticeAheadCandidate from '../fsrsUtils/isPracticeAheadCandidate';
 import sortByDueDate from '../fsrsUtils/sortByDueDate';
+import { startOfStudyDay } from '../studyDay';
 import shuffleArray from '../utils/shuffleArray';
 import type { SessionCards } from './sessionQueue';
 
@@ -126,6 +130,38 @@ function customFirst<Item, R extends CardReviewData>(
 const byDueDate = <T extends { reviewData: CardReviewData }>(group: T[]) =>
   [...group].sort(sortByDueDate);
 
+/**
+ * Whether a review is left over from an earlier study day. Only graduated cards count: one
+ * still on a learning step always carries over, as its next step is due minutes later.
+ */
+function isBehind(due: PlacedItem<unknown, CardReviewData>[]): boolean {
+  const today = startOfStudyDay();
+  return due.some(
+    ({ reviewData: { fsrsCard } }) =>
+      fsrsCard.state === State.Review && new Date(fsrsCard.due) < today
+  );
+}
+
+/**
+ * The order that loses the fewest cards when there are more reviews than the learner will
+ * get through: the ones they most likely still remember first, whoever made them. A card
+ * just past due is saved by a review now, while a long-overdue one has little left to lose.
+ * Cards already tried today wait until the end, as they do within a session.
+ */
+function orderForCatchingUp<Item, R extends CardReviewData>(
+  due: PlacedItem<Item, R>[]
+): PlacedItem<Item, R>[] {
+  const now = new Date();
+  const today = startOfStudyDay(now);
+  const triedToday = ({ reviewData: { fsrsCard } }: PlacedItem<Item, R>) =>
+    fsrsCard.last_review !== undefined && new Date(fsrsCard.last_review) >= today;
+  const waiting = due
+    .filter((p) => !triedToday(p))
+    .map((p) => ({ p, chance: recallChance(p.reviewData.fsrsCard, now) }))
+    .sort((a, b) => b.chance - a.chance);
+  return [...waiting.map(({ p }) => p), ...byDueDate(due.filter(triedToday))];
+}
+
 function orderNewCards<Item, R extends CardReviewData>(
   deck: DeckOrder<Item, R>,
   placed: PlacedItem<Item, R>[]
@@ -153,11 +189,8 @@ export function getSessionCards<
 ): SessionCards<Card> {
   const placed = placeItems(deck, items, store, filters);
   const remainingNew = newCardsLeftToday(store, settings);
-  const reviews = customFirst(
-    deck,
-    placed.filter((p) => p.bucket === 'review'),
-    byDueDate
-  );
+  const due = placed.filter((p) => p.bucket === 'review');
+  const reviews = isBehind(due) ? orderForCatchingUp(due) : customFirst(deck, due, byDueDate);
   const newCards = orderNewCards(
     deck,
     placed.filter((p) => p.bucket === 'new')

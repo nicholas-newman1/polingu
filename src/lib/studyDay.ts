@@ -19,6 +19,12 @@ export function studyDayString(now: Date = new Date()): string {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
+/** When the study day `now` falls in began. */
+export function startOfStudyDay(now: Date = new Date()): Date {
+  const date = studyDateOf(now);
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate(), DAY_START_HOUR);
+}
+
 /** When the study day after the one `now` falls in begins. */
 export function startOfNextStudyDay(now: Date = new Date()): Date {
   const date = studyDateOf(now);

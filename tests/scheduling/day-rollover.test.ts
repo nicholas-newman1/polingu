@@ -109,7 +109,7 @@ describe('reloading review data', () => {
 
     const session = getSessionCards(vocabularyDeck, words, loaded, { newCardsPerDay: 1 });
 
-    expect(session.reviewCards.map((c) => c.word.id)).toEqual([1, 2, 3]);
+    expect(session.reviewCards.map((c) => c.word.id).sort()).toEqual([1, 2, 3]);
     expect(session.newCards.map((c) => c.word.id)).toEqual([4]);
   });
 
