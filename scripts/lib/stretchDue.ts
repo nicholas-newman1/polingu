@@ -1,5 +1,5 @@
 import { State } from 'ts-fsrs';
-import { schedulerFor } from '../../src/lib/fsrsUtils/fsrsInstance.js';
+import f from '../../src/lib/fsrsUtils/fsrsInstance.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -23,7 +23,7 @@ export function stretchDue(
   targetRecall: number
 ): Pick<StoredFsrsCard, 'due' | 'scheduled_days'> | null {
   if (card.state !== State.Review || !card.last_review) return null;
-  const days = schedulerFor(targetRecall).model.nextInterval(card, targetRecall);
+  const days = f.model.nextInterval(card, targetRecall);
   const due = Date.parse(card.last_review) + days * DAY_MS;
   if (!(due > Date.parse(card.due))) return null;
   return { due: new Date(due).toISOString(), scheduled_days: days };

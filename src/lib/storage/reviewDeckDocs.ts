@@ -67,13 +67,23 @@ export const REVIEW_DECK_DOCS = {
   },
 } as const satisfies Record<string, Partial<Record<DeckPart, DeckDocs>>>;
 
+const pathsOf = (kind: 'session' | 'settings') =>
+  new Set<string>(
+    Object.values(REVIEW_DECK_DOCS).flatMap((parts) =>
+      Object.values(parts).map((docs: DeckDocs) => docs[kind])
+    )
+  );
+
 /**
  * Docs holding per-day review counters. Two devices can both append to these on
  * the same day, so writes to them are merged against the server copy rather
  * than overwriting it.
  */
-export const REVIEW_SESSION_DOC_PATHS = new Set<string>(
-  Object.values(REVIEW_DECK_DOCS).flatMap((parts) =>
-    Object.values(parts).map((docs: DeckDocs) => docs.session)
-  )
-);
+export const REVIEW_SESSION_DOC_PATHS = pathsOf('session');
+
+/**
+ * The decks' settings docs. Their target recall is set on the server rather than in the app
+ * (see ReviewSettings), so saves are merged into the server's copy: a device that has not
+ * synced since would otherwise drop it.
+ */
+export const REVIEW_SETTINGS_DOC_PATHS = pathsOf('settings');

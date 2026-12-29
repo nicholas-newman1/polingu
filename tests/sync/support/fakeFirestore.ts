@@ -437,11 +437,17 @@ export function getDocsFromServer(ref: CollectionReference): Promise<QuerySnapsh
   );
 }
 
-export async function setDoc(ref: DocumentReference, data: unknown): Promise<void> {
+/** `merge` replaces whole fields; the real one also merges inside maps. */
+export async function setDoc(
+  ref: DocumentReference,
+  data: unknown,
+  { merge = false }: { merge?: boolean } = {}
+): Promise<void> {
   // Validation happens before anything is sent, so it fails even offline.
   const encoded = encodeDocument(data, ref.path, false);
   await call('setDoc', ref.path, () => undefined);
-  remote.write(ref.path, encoded);
+  const existing = merge ? remote.docs.get(ref.path) : undefined;
+  remote.write(ref.path, existing ? { ...existing, ...encoded } : encoded);
   remote.notify(parentCollection(ref.path));
 }
 

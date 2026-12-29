@@ -7,8 +7,15 @@
  *
  * Due dates only ever move later (see stretchDue.ts), so raising the target again affects
  * cards from their next review on. A card reviewed while this runs is left as that review
- * scheduled it. Applying first writes a backup of everything it changes to
- * scripts/logs/target-recall/.
+ * scheduled it. The report's "target now" shows whether an earlier run still holds.
+ *
+ * Applying first backs up every deck's settings and cards to scripts/logs/target-recall/.
+ * To undo it, never write those docs back whole, which would lose the reviews done since:
+ * restore only fsrsCard.due and fsrsCard.scheduled_days, and only on cards whose
+ * fsrsCard.last_review still equals the backup's.
+ *
+ * An app that is already open keeps its session's old queue. Afterwards, open the app on
+ * each device, give it a few seconds to sync, and only then open a deck.
  */
 import { getAuth } from 'firebase-admin/auth';
 import type { DocumentReference, QueryDocumentSnapshot } from 'firebase-admin/firestore';
@@ -65,8 +72,10 @@ async function planPart(user: DocumentReference, part: (typeof PARTS)[number], r
   return {
     name: part.name,
     settings,
+    docs,
     changes,
     report: {
+      'target now': settings.data()?.targetRecall ?? 'default',
       studied: docs.length,
       moved: changes.length,
       'due today': countDue(docs.map(storedCard)),
@@ -80,10 +89,9 @@ type PartPlan = Awaited<ReturnType<typeof planPart>>;
 function writeBackup(plans: PartPlan[]) {
   mkdirSync(BACKUP_FOLDER, { recursive: true });
   const path = resolve(BACKUP_FOLDER, `backup-${Date.now()}.json`);
-  const backup = plans.flatMap(({ settings, changes }) => [
-    { path: settings.ref.path, data: settings.data() ?? null },
-    ...changes.map(({ doc }) => ({ path: doc.ref.path, data: doc.data() })),
-  ]);
+  const backup = plans.flatMap(({ settings, docs }) =>
+    [settings, ...docs].map((doc) => ({ path: doc.ref.path, data: doc.data() ?? null }))
+  );
   writeFileSync(path, JSON.stringify(backup, null, 1));
   console.log(`Backup: ${path}`);
 }
@@ -110,7 +118,7 @@ async function applyPart({ name, settings, changes }: PartPlan, recall: number) 
     moved += results.filter(Boolean).length;
   }
   const skipped = changes.length - moved;
-  console.log(`✓ ${name}: moved ${moved}${skipped ? `, ${skipped} just reviewed` : ''}`);
+  console.log(`✓ ${name}: moved ${moved}${skipped ? `, ${skipped} changed meanwhile` : ''}`);
 }
 
 async function main() {

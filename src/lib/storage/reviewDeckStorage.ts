@@ -7,6 +7,7 @@
 import type {
   CardReviewData,
   ReviewDataStore,
+  ReviewSettings,
   SessionChanges,
   SessionId,
   TranslationDirection,
@@ -48,8 +49,8 @@ export interface ReviewDeckStorage<Store extends AnyReviewStore, Settings> {
   sessionDocPath: string;
   settingsDocPath: string;
   defaultSettings: Settings;
-  /** Whether resetting progress also deletes the settings, so they go back to the defaults. */
-  resetDeletesSettings: boolean;
+  /** Whether resetting progress also puts the settings back to the defaults (settingsAfterReset). */
+  resetsSettings: boolean;
   /** The session doc's name for today's new-card list, `newCardsToday` in memory. */
   savedNewListName: string;
 }
@@ -61,14 +62,14 @@ type AnyDeckStorage<Settings = unknown> = ReviewDeckStorage<AnyReviewStore, Sett
 function part<Store extends AnyReviewStore, Settings>(
   docs: { cards: ReviewCardCollection; session: string; settings: string },
   defaultSettings: Settings,
-  options: { resetDeletesSettings: boolean; savedNewListName?: string }
+  options: { resetsSettings: boolean; savedNewListName?: string }
 ): ReviewDeckStorage<Store, Settings> {
   return {
     cards: createReviewSubcollectionStorage(docs.cards),
     sessionDocPath: docs.session,
     settingsDocPath: docs.settings,
     defaultSettings,
-    resetDeletesSettings: options.resetDeletesSettings,
+    resetsSettings: options.resetsSettings,
     savedNewListName: options.savedNewListName ?? NEW_LIST,
   };
 }
@@ -90,7 +91,7 @@ export const declensionStorage = {
   all: part<DeclensionReviewDataStore, DeclensionSettings>(
     REVIEW_DECK_DOCS.declension.all,
     DEFAULT_DECLENSION_SETTINGS,
-    { resetDeletesSettings: true }
+    { resetsSettings: true }
   ),
 };
 
@@ -98,7 +99,7 @@ export const aspectPairsStorage = {
   all: part<AspectPairsReviewDataStore, AspectPairsSettings>(
     REVIEW_DECK_DOCS.aspectPairs.all,
     DEFAULT_ASPECT_PAIRS_SETTINGS,
-    { resetDeletesSettings: true }
+    { resetsSettings: true }
   ),
 };
 
@@ -106,7 +107,7 @@ export const vocabularyStorage = mapParts(DIRECTIONS, (d) =>
   part<VocabularyReviewDataStore, VocabularyDirectionSettings>(
     REVIEW_DECK_DOCS.vocabulary[d],
     DEFAULT_VOCABULARY_SETTINGS[d],
-    { resetDeletesSettings: false }
+    { resetsSettings: false }
   )
 );
 
@@ -114,7 +115,7 @@ export const sentenceStorage = mapParts(DIRECTIONS, (d) =>
   part<SentenceReviewDataStore, SentenceDirectionSettings>(
     REVIEW_DECK_DOCS.sentences[d],
     DEFAULT_SENTENCE_SETTINGS[d],
-    { resetDeletesSettings: false }
+    { resetsSettings: false }
   )
 );
 
@@ -122,7 +123,7 @@ export const conjugationStorage = mapParts(DIRECTIONS, (d) =>
   part<ConjugationReviewDataStore, ConjugationDirectionSettings>(
     REVIEW_DECK_DOCS.conjugation[d],
     DEFAULT_CONJUGATION_SETTINGS[d],
-    { resetDeletesSettings: true, savedNewListName: 'newFormsToday' }
+    { resetsSettings: true, savedNewListName: 'newFormsToday' }
   )
 );
 
@@ -224,17 +225,41 @@ export async function saveDeckSettings<Settings>(
 }
 
 /**
+ * A part's settings once its progress is reset. The target recall is kept, as the learner
+ * could not set it again in the app.
+ */
+export function settingsAfterReset<Settings extends ReviewSettings>(
+  storage: AnyDeckStorage<Settings>,
+  current: Settings
+): Settings {
+  if (!storage.resetsSettings) return current;
+  const { targetRecall } = current;
+  return targetRecall === undefined
+    ? storage.defaultSettings
+    : { ...storage.defaultSettings, targetRecall };
+}
+
+/**
  * Resets a part's progress, and its settings where the deck resets those too.
  * Rejects if the server could not be updated.
  */
-export async function clearDeckProgress(storage: AnyDeckStorage): Promise<void> {
+export async function clearDeckProgress<Settings extends ReviewSettings>(
+  storage: AnyDeckStorage<Settings>
+): Promise<void> {
   if (!getCurrentUserId()) return;
 
   await storage.cards.clearAllCards();
   await Promise.all([
     deleteUserData(storage.sessionDocPath),
-    ...(storage.resetDeletesSettings ? [deleteUserData(storage.settingsDocPath)] : []),
+    ...(storage.resetsSettings ? [resetSettings(storage)] : []),
   ]);
+}
+
+async function resetSettings<Settings extends ReviewSettings>(storage: AnyDeckStorage<Settings>) {
+  const settings = settingsAfterReset(storage, await loadDeckSettings(storage));
+  await (settings === storage.defaultSettings
+    ? deleteUserData(storage.settingsDocPath)
+    : saveDeckSettings(storage, settings));
 }
 
 /** Every part's review store and settings, as the review providers start from. */

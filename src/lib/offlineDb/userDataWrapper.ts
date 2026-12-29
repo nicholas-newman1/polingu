@@ -12,7 +12,7 @@ import { deleteDoc, doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { userDb } from './userDb';
 import { getCurrentUserId } from '../cachedAuth';
-import { REVIEW_SESSION_DOC_PATHS } from '../storage/reviewDeckDocs';
+import { REVIEW_SESSION_DOC_PATHS, REVIEW_SETTINGS_DOC_PATHS } from '../storage/reviewDeckDocs';
 import { stripUndefinedDeep } from '../storage/firestoreUtils';
 import { runUserTransaction } from '../storage/runUserTransaction';
 import { mergeSessionDocs } from '../reviewSession/sessionLists';
@@ -91,7 +91,9 @@ async function pushRow(userId: string, key: string, written: WrittenRow & { dele
 
   // Rows cached before undefined values were stripped on save would otherwise
   // fail on every sync.
-  await setDoc(docRef, stripUndefinedDeep(written.data) as object);
+  await setDoc(docRef, stripUndefinedDeep(written.data) as object, {
+    merge: REVIEW_SETTINGS_DOC_PATHS.has(key),
+  });
   await markSyncedIfUnchanged(userDb.userData, key, written);
 }
 

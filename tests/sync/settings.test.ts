@@ -16,6 +16,10 @@ import {
 import { ALL_LEVELS } from '../../src/types/sentences';
 import type { TranslationDirection } from '../../src/types/common';
 import { userDb } from '../../src/lib/offlineDb/userDb';
+import {
+  refreshAllUserDataFromFirestore,
+  syncAllPendingToFirestore,
+} from '../../src/lib/offlineDb/userDataWrapper';
 import { remote } from './support/fakeFirestore';
 import { network, setupSyncTests, signIn, userPath } from './support/harness';
 import { stub } from '../helpers/stub';
@@ -156,6 +160,41 @@ describe('per-direction settings', () => {
     expect(remote.get(userPath(UID, 'data', 'vocabularySettings-pl-en'))).toEqual({
       newCardsPerDay: 25,
     });
+  });
+});
+
+describe('a target recall set on the server', () => {
+  const sentences = sentenceStorage['pl-to-en'];
+  const settingsPath = userPath(UID, 'data', 'sentenceSettings-pl-en');
+  const before = { newCardsPerDay: 5, selectedLevels: ['A1'] };
+  const setOnServer = () => remote.seed(settingsPath, { ...before, targetRecall: 0.85 });
+
+  test('survives a settings change from a device that has not synced since', async () => {
+    signIn(UID);
+    remote.seed(settingsPath, before);
+    const shown = await loadDeckSettings(sentences);
+    setOnServer();
+
+    await saveDeckSettings(sentences, { ...shown, selectedLevels: ['B1'] });
+
+    const saved = { newCardsPerDay: 5, selectedLevels: ['B1'], targetRecall: 0.85 };
+    expect(remote.get(settingsPath)).toEqual(saved);
+    await refreshAllUserDataFromFirestore();
+    expect(await loadDeckSettings(sentences)).toEqual(saved);
+  });
+
+  test('survives a settings change that was waiting to sync', async () => {
+    signIn(UID);
+    remote.seed(settingsPath, before);
+    const shown = await loadDeckSettings(sentences);
+    network.goOffline();
+    await saveDeckSettings(sentences, { ...shown, newCardsPerDay: 3 });
+    setOnServer();
+
+    network.goOnline();
+    await syncAllPendingToFirestore();
+
+    expect(remote.get(settingsPath)).toEqual({ ...before, newCardsPerDay: 3, targetRecall: 0.85 });
   });
 });
 

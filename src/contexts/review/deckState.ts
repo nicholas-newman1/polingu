@@ -13,7 +13,12 @@ import {
   type Dispatch,
   type SetStateAction,
 } from 'react';
-import type { CardReviewData, ReviewDataStore, SessionId } from '../../types/common';
+import type {
+  CardReviewData,
+  ReviewDataStore,
+  ReviewSettings,
+  SessionId,
+} from '../../types/common';
 import {
   clearDeckProgress,
   emptyReviewStore,
@@ -21,6 +26,7 @@ import {
   partsOf,
   saveDeckSettings,
   saveReviewStore,
+  settingsAfterReset,
   type DeckPart,
   type ReviewDeckStorage,
 } from '../../lib/storage/reviewDeckStorage';
@@ -50,7 +56,7 @@ export function useDeckProgress<
   K extends DeckPart,
   R extends CardReviewData,
   Id extends SessionId,
-  Settings,
+  Settings extends ReviewSettings,
 >(
   parts: Record<K, ReviewDeckStorage<ReviewDataStore<R, Id>, Settings>>,
   loadedStores: Partial<Record<K, ReviewDataStore<R, Id>>> | undefined,
@@ -135,9 +141,8 @@ export function useDeckProgress<
         return;
       }
       replaceStore(part, emptyReviewStore<R, Id>());
-      if (parts[part].resetDeletesSettings) {
-        // The reset deleted the settings too, so a reload would load the defaults.
-        setSettings((prev) => ({ ...prev, [part]: parts[part].defaultSettings }));
+      if (parts[part].resetsSettings) {
+        setSettings((prev) => ({ ...prev, [part]: settingsAfterReset(parts[part], prev[part]) }));
         localChanges.note(`settings:${part}`);
       }
     },

@@ -325,6 +325,20 @@ describe('conjugation reset', () => {
   });
 });
 
+describe.each(ALL_FEATURES.map((f) => [f.name, f] as const))('%s reset', (_name, feature) => {
+  test('keeps the target recall, shown and stored', async () => {
+    const { h, uid, settings, f } = setup(feature, withOtherDirection());
+    const targeted = { ...(f.changedSettings as object), targetRecall: 0.85 };
+    await h.run(() => f.updateSettings(h.data(), PL, targeted));
+
+    await h.run(() => f.clear(h.data(), PL));
+
+    expect(settings()).toMatchObject({ targetRecall: 0.85 });
+    expect(settings()).toEqual(await f.loadSettings(PL));
+    expect(serverDoc(uid, f.settingsDoc(PL))).toMatchObject({ targetRecall: 0.85 });
+  });
+});
+
 describe('declension and aspect-pair resets', () => {
   test.each([declension, aspectPairs].map((f) => [f.name, f] as const))(
     '%s: the settings go back to their defaults, shown and stored',
