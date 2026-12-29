@@ -1,4 +1,9 @@
-import type { CardReviewData, ReviewDataStore, TranslationDirection } from './common';
+import type {
+  CardReviewData,
+  ReviewDataStore,
+  ReviewSettings,
+  TranslationDirection,
+} from './common';
 import type { CardAudioFields } from './audio';
 
 export type Aspect = 'Imperfective' | 'Perfective';
@@ -92,9 +97,7 @@ export interface ConjugationSessionCard {
   isNew: boolean;
 }
 
-export interface ConjugationDirectionSettings {
-  newCardsPerDay: number;
-}
+export type ConjugationDirectionSettings = ReviewSettings;
 
 export type ConjugationSettings = Record<TranslationDirection, ConjugationDirectionSettings>;
 

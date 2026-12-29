@@ -1,10 +1,12 @@
 import type { Card as FSRSCard, Grade } from 'ts-fsrs';
-import f from './fsrsInstance';
+import { schedulerFor } from './fsrsInstance';
 
 export default function rateCard<T extends { fsrsCard: FSRSCard }>(
   reviewData: T,
   rating: Grade,
-  now: Date = new Date()
+  now: Date = new Date(),
+  targetRecall?: number
 ): T {
-  return { ...reviewData, fsrsCard: f.repeat(reviewData.fsrsCard, now)[rating].card };
+  const scheduled = schedulerFor(targetRecall).repeat(reviewData.fsrsCard, now);
+  return { ...reviewData, fsrsCard: scheduled[rating].card };
 }

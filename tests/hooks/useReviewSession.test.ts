@@ -227,6 +227,35 @@ describe('rating a card', () => {
     expect(h.session().intervals).toEqual({ 1: '', 2: '', 3: '', 4: '' });
   });
 
+  test('a target recall sets the intervals offered, and those saved by a rating or re-rating', async () => {
+    const stores = () => ({
+      'pl-to-en': emptyStore({ cards: Object.fromEntries([entry('A', reviewCard(0))]) }),
+    });
+    const usual = renderReviewSession({ words: makeWords('A'), stores: stores() });
+    const relaxed = renderReviewSession({
+      words: makeWords('A'),
+      stores: stores(),
+      targetRecall: 0.85,
+    });
+    const days = (label: string) => parseInt(label, 10);
+    for (const h of [usual, relaxed]) await h.settle();
+    const offered = relaxed.session().intervals;
+    expect(days(offered[Rating.Good])).toBeGreaterThan(
+      days(usual.session().intervals[Rating.Good])
+    );
+
+    relaxed.rate(Rating.Good);
+    relaxed.waitForSave();
+    const savedDays = () => `${lastSaved(relaxed.saves).cards.A.fsrsCard.scheduled_days}d`;
+    expect(savedDays()).toBe(offered[Rating.Good]);
+
+    relaxed.goBack();
+    expect(relaxed.session().reassessIntervals).toEqual(offered);
+    relaxed.reassess(Rating.Easy);
+    relaxed.waitForSave();
+    expect(savedDays()).toBe(offered[Rating.Easy]);
+  });
+
   test('a session left open across the spring-forward night schedules each card from when it was rated', async () => {
     vi.setSystemTime(new Date('2026-03-08T01:55:00-05:00')); // 01:55 EST, DST starts at 02:00
     const h = renderReviewSession({ words: makeWords('A', 'B') });

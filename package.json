@@ -31,6 +31,7 @@
     "audio:aspect-pairs": "tsx scripts/audio-generate-aspect-pairs.ts",
     "migrate:review-data": "tsx scripts/migrate-review-data.ts",
     "vocab:aspect-pairs": "tsx scripts/vocab-aspect-pairs.ts",
+    "review:target-recall": "tsx scripts/set-target-recall.ts",
     "admin:set": "tsx scripts/set-admin.ts"
   },
   "dependencies": {

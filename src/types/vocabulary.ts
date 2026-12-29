@@ -68,7 +68,12 @@ export interface CustomVocabularyWord extends CustomItemBase {
   examplesSkipped?: boolean;
 }
 
-import type { CardReviewData, ReviewDataStore, TranslationDirection } from './common';
+import type {
+  CardReviewData,
+  ReviewDataStore,
+  ReviewSettings,
+  TranslationDirection,
+} from './common';
 
 export interface VocabularyCardReviewData extends CardReviewData {
   wordId: VocabularyWordId;
@@ -84,9 +89,7 @@ export interface VocabularySessionCard {
   isNew: boolean;
 }
 
-export interface VocabularyDirectionSettings {
-  newCardsPerDay: number;
-}
+export type VocabularyDirectionSettings = ReviewSettings;
 
 export type VocabularySettings = Record<TranslationDirection, VocabularyDirectionSettings>;
 

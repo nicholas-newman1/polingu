@@ -13,6 +13,17 @@ export interface CardReviewData {
   fsrsCard: FSRSCard;
 }
 
+/** The settings every deck has for each part it is studied in; a deck may add its own. */
+export interface ReviewSettings {
+  newCardsPerDay: number;
+  /**
+   * The share of cards the learner should still know when they come due (0.85 is 85%); lower
+   * means longer intervals and fewer reviews. Unset uses FSRS's own 90%. Not offered in the
+   * app: scripts/set-target-recall.ts sets it and moves the due dates to match.
+   */
+  targetRecall?: number;
+}
+
 /** A deck's review progress: every card studied, plus today's session lists. */
 export interface ReviewDataStore<R extends CardReviewData, Id extends SessionId = string> {
   cards: Record<string, R>;

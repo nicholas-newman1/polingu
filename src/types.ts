@@ -1,4 +1,4 @@
-import type { CardReviewData, ReviewDataStore } from './types/common';
+import type { CardReviewData, ReviewDataStore, ReviewSettings } from './types/common';
 import type { CustomItemBase } from './types/customItems';
 import type { CardAudioFields } from './types/audio';
 
@@ -44,9 +44,7 @@ export interface DeclensionCardReviewData extends CardReviewData {
   cardId: DeclensionCardId;
 }
 
-export interface DeclensionSettings {
-  newCardsPerDay: number;
-}
+export type DeclensionSettings = ReviewSettings;
 
 export type DeclensionReviewDataStore = ReviewDataStore<DeclensionCardReviewData, DeclensionCardId>;
 

@@ -10,7 +10,7 @@ import {
   itemsMatching,
   type ReviewDeck,
 } from '../lib/reviewSession/scheduler';
-import type { CardReviewData, ReviewDataStore, SessionId } from '../types/common';
+import type { CardReviewData, ReviewDataStore, ReviewSettings, SessionId } from '../types/common';
 import type { RatingIntervals } from '../components/RatingButtons';
 import { useCardHistory } from './useCardHistory';
 import { usePracticeDeck } from './usePracticeDeck';
@@ -116,7 +116,7 @@ export interface UseReviewSessionOptions<
   /** The deck's items, which the session, its extra rounds and the practice deck draw on. */
   items: readonly S[K][];
   store: ReviewDataStore<S['reviewData'], Id>;
-  settings: { newCardsPerDay: number };
+  settings: ReviewSettings;
   /** The learner's filters, for a deck that has them. */
   filters?: Filters;
   save: (store: ReviewDataStore<S['reviewData'], Id>) => Promise<void>;
@@ -229,7 +229,7 @@ export function useReviewSession<
     const isNew = currentCard.isNew;
     addToHistory(card, currentCard.reviewData);
 
-    const reviewData = rateCard(currentCard.reviewData, rating);
+    const reviewData = rateCard(currentCard.reviewData, rating, new Date(), settings.targetRecall);
     const again = rating === Rating.Again;
     queue.rate(reviewData, rating);
 
@@ -243,7 +243,7 @@ export function useReviewSession<
 
   const reassess = (rating: Grade) => {
     if (!historyCard || !historyMeta) return;
-    const reviewData = rateCard(historyMeta, rating);
+    const reviewData = rateCard(historyMeta, rating, new Date(), settings.targetRecall);
     const id = deck.idOf(historyCard);
     const again = rating === Rating.Again;
     queue.reassess((item) => deck.idOf(itemOf(item)) === id, reviewData, again);
@@ -273,8 +273,9 @@ export function useReviewSession<
     practice.remove(predicate);
   };
 
-  const intervals = useRatingIntervals(currentCard?.reviewData.fsrsCard) ?? EMPTY_INTERVALS;
-  const reassessIntervals = useRatingIntervals(historyMeta?.fsrsCard);
+  const intervals =
+    useRatingIntervals(currentCard?.reviewData.fsrsCard, settings.targetRecall) ?? EMPTY_INTERVALS;
+  const reassessIntervals = useRatingIntervals(historyMeta?.fsrsCard, settings.targetRecall);
 
   const upcomingCards = practice.active
     ? practice.upcoming(UPCOMING_PREFETCH_COUNT)

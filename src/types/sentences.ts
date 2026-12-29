@@ -1,4 +1,9 @@
-import type { CardReviewData, ReviewDataStore, TranslationDirection } from './common';
+import type {
+  CardReviewData,
+  ReviewDataStore,
+  ReviewSettings,
+  TranslationDirection,
+} from './common';
 import type { CustomItemBase } from './customItems';
 import type { CardAudioFields } from './audio';
 
@@ -49,8 +54,7 @@ export interface SentenceSessionCard {
 
 export const ALL_LEVELS: CEFRLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 
-export interface SentenceDirectionSettings {
-  newCardsPerDay: number;
+export interface SentenceDirectionSettings extends ReviewSettings {
   selectedLevels: CEFRLevel[];
 }
 

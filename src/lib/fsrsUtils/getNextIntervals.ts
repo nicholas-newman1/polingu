@@ -1,12 +1,13 @@
 import { Rating, type Card as FSRSCard, type Grade } from 'ts-fsrs';
-import f from './fsrsInstance';
+import { schedulerFor } from './fsrsInstance';
 import formatInterval from './formatInterval';
 
 export default function getNextIntervals(
   fsrsCard: FSRSCard,
-  now: Date = new Date()
+  now: Date = new Date(),
+  targetRecall?: number
 ): Record<Grade, string> {
-  const result = f.repeat(fsrsCard, now);
+  const result = schedulerFor(targetRecall).repeat(fsrsCard, now);
 
   return {
     [Rating.Again]: formatInterval(result[Rating.Again].card, now),

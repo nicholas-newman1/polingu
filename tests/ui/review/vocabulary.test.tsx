@@ -568,6 +568,22 @@ describe('vocabulary settings', () => {
     expect(storedDoc('vocabularySettings-en-pl')).toBeUndefined();
   });
 
+  test('changing new words per day keeps the target recall set for the learner', async () => {
+    seed.vocabulary(kot, pies, dom);
+    seed.userDoc('vocabularySettings-pl-en', { newCardsPerDay: 1, targetRecall: 0.85 });
+
+    const { page, session } = await openDeck();
+    session.openSettings();
+    session.setNewCardsPerDay('2');
+    await until(() => page.getByText(/2 new/));
+    await settle();
+
+    expect(storedDoc('vocabularySettings-pl-en')).toEqual({
+      newCardsPerDay: 2,
+      targetRecall: 0.85,
+    });
+  });
+
   test('new words per day cannot go below one', async () => {
     seed.vocabulary(kot, pies);
 

@@ -1,4 +1,4 @@
-import type { CardReviewData, ReviewDataStore } from './common';
+import type { CardReviewData, ReviewDataStore, ReviewSettings } from './common';
 import type { Verb } from './conjugation';
 
 export interface AspectPairCard {
@@ -18,9 +18,7 @@ export interface AspectPairsSessionCard {
   isNew: boolean;
 }
 
-export interface AspectPairsSettings {
-  newCardsPerDay: number;
-}
+export type AspectPairsSettings = ReviewSettings;
 
 export const DEFAULT_ASPECT_PAIRS_SETTINGS: AspectPairsSettings = {
   newCardsPerDay: 5,

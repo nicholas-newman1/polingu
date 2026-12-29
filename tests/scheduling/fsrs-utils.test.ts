@@ -3,6 +3,7 @@ import { createEmptyCard, Rating, type Card } from 'ts-fsrs';
 import formatInterval from '../../src/lib/fsrsUtils/formatInterval';
 import getNextIntervals from '../../src/lib/fsrsUtils/getNextIntervals';
 import rateCard from '../../src/lib/fsrsUtils/rateCard';
+import recallChance from '../../src/lib/fsrsUtils/recallChance';
 import forgetCard from '../../src/lib/fsrsUtils/forgetCard';
 import isDue from '../../src/lib/fsrsUtils/isDue';
 import getReviewBucket from '../../src/lib/fsrsUtils/getReviewBucket';
@@ -75,6 +76,49 @@ describe('getNextIntervals', () => {
         formatInterval(rateCard({ fsrsCard: card }, rating, NOW).fsrsCard, NOW)
       );
     }
+  });
+});
+
+describe('a target recall', () => {
+  test('without one, cards are scheduled for the 90% FSRS uses', () => {
+    expect(getNextIntervals(graduated(0), NOW)).toEqual(getNextIntervals(graduated(0), NOW, 0.9));
+  });
+
+  test('a lower one brings a card back later, without changing what FSRS knows about it', () => {
+    const card = { fsrsCard: graduated(0) };
+    const usual = rateCard(card, Rating.Good, NOW).fsrsCard;
+    const relaxed = rateCard(card, Rating.Good, NOW, 0.85).fsrsCard;
+
+    expect(relaxed.due.getTime()).toBeGreaterThan(usual.due.getTime());
+    expect(relaxed.stability).toBe(usual.stability);
+    expect(recallChance(relaxed, relaxed.due)).toBeCloseTo(0.85, 2);
+    expect(recallChance(usual, usual.due)).toBeCloseTo(0.9, 2);
+  });
+
+  test('the intervals on the rating buttons follow it', () => {
+    const card = graduated(-2);
+    const intervals = getNextIntervals(card, NOW, 0.85);
+    for (const rating of [Rating.Again, Rating.Hard, Rating.Good, Rating.Easy] as const) {
+      const rated = rateCard({ fsrsCard: card }, rating, NOW, 0.85).fsrsCard;
+      expect(intervals[rating]).toBe(formatInterval(rated, NOW));
+    }
+  });
+});
+
+describe('recallChance', () => {
+  test('starts at certain, reaches 90% after the card’s stability, and keeps falling', () => {
+    const card = fsrsCard(State.Review, NOW, { stability: 10, last_review: NOW });
+    const after = (days: number) => recallChance(card, new Date(NOW.getTime() + days * DAY));
+
+    expect(after(0)).toBe(1);
+    expect(after(10)).toBeCloseTo(0.9, 5);
+    expect(after(0.5)).toBeLessThan(1);
+    expect(after(60)).toBeLessThan(after(20));
+  });
+
+  test('a clock set back since the last review does not raise it above certain', () => {
+    const card = fsrsCard(State.Review, NOW, { last_review: new Date(NOW.getTime() + DAY) });
+    expect(recallChance(card, NOW)).toBe(1);
   });
 });
 

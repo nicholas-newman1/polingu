@@ -2,7 +2,12 @@ import { useState } from 'react';
 import type { DeckProgress } from '../contexts/review';
 import type { DeckPart } from '../lib/storage/reviewDeckDocs';
 import type { ConfirmOptions } from '../components/ConfirmDialog';
-import type { ReviewDataStore, SessionId, TranslationDirection } from '../types/common';
+import type {
+  ReviewDataStore,
+  ReviewSettings,
+  SessionId,
+  TranslationDirection,
+} from '../types/common';
 import {
   useReviewSession,
   type ReviewableSessionCard,
@@ -38,7 +43,7 @@ type DeckReviewOptions<
  */
 export function useDeckReview<
   Part extends DeckPart,
-  Settings extends { newCardsPerDay: number },
+  Settings extends ReviewSettings,
   S extends ReviewableSessionCard,
   K extends keyof S,
   Id extends SessionId,

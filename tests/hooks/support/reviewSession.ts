@@ -54,6 +54,7 @@ interface Options {
   words: VocabularyWord[];
   stores?: Partial<Stores>;
   newCardsPerDay?: number;
+  targetRecall?: number;
   ready?: boolean;
   deferCommits?: boolean;
   strictMode?: boolean;
@@ -63,6 +64,7 @@ export function renderReviewSession({
   words,
   stores,
   newCardsPerDay = 20,
+  targetRecall,
   ready = true,
   deferCommits = false,
   strictMode = false,
@@ -84,7 +86,7 @@ export function renderReviewSession({
       deck: vocabularyDeck,
       items: words,
       store,
-      settings: { newCardsPerDay },
+      settings: { newCardsPerDay, targetRecall },
       getAudioUrls: (word) => [word.audioUrl],
       ready,
       sessionKey: direction,
