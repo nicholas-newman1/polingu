@@ -9,7 +9,7 @@
  *   Cards the learner asked to study next come first (latest request first),
  *   then deck order, or shuffled for decks that shuffle.
  * - Review early: graduated cards not yet due and not reviewed today.
- * - Learner-made cards come before built-in ones in every list except when catching up.
+ * - Learner-made cards come before built-in ones in every list but the catching-up reviews.
  * - Filters, where a deck has them, limit new cards and review early; due
  *   reviews always appear.
  */

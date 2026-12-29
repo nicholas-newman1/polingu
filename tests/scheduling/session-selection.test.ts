@@ -189,6 +189,37 @@ describe.each(MODULES)('$name review order', (module) => {
     ]);
   });
 
+  test('a review becomes left over at 04:00, not at midnight', () => {
+    const evening = new Date('2026-11-26T20:00:00-05:00');
+    const items: Item[] = [
+      {
+        id: 'due-first',
+        card: fsrsCard(State.Review, evening, { stability: 5, last_review: inDays(-60) }),
+      },
+      {
+        id: 'better-known',
+        card: fsrsCard(State.Review, new Date(evening.getTime() + 60_000), {
+          stability: 100,
+          last_review: inDays(-60),
+        }),
+      },
+    ];
+
+    freezeTime('2026-11-27T03:59:00-05:00');
+    expect(module.session(items, 10).review).toEqual(['due-first', 'better-known']);
+    freezeTime('2026-11-27T04:00:00-05:00');
+    expect(module.session(items, 10).review).toEqual(['better-known', 'due-first']);
+  });
+
+  test('once the left-over reviews are done, the usual order is back', () => {
+    const items: Item[] = [
+      { id: 'left-over', card: graduated(-3), reviewedToday: true },
+      { id: 'due-1-hour-ago', card: dueToday(-1) },
+      { id: 'due-9-hours-ago', card: dueToday(-9) },
+    ];
+    expect(module.session(items, 10).review).toEqual(['due-9-hours-ago', 'due-1-hour-ago']);
+  });
+
   test('when behind, cards missed earlier today wait until after the backlog', () => {
     const missedToday = (minutesAgo: number) =>
       fsrsCard(State.Relearning, inMinutes(10 - minutesAgo), {
