@@ -62,4 +62,17 @@ describe('audio mode bus', () => {
     unsubscribe();
     expect(() => emitAudioModeEvent('audio-started')).not.toThrow();
   });
+
+  test('sound that belongs to neither player pauses both', async () => {
+    const { pauseOtherAudio, subscribeAudioModeEvent } = await loadBus();
+    const audioPlayer = vi.fn();
+    const listeningSession = vi.fn();
+    subscribeAudioModeEvent('listening-started', audioPlayer);
+    subscribeAudioModeEvent('audio-started', listeningSession);
+
+    pauseOtherAudio();
+
+    expect(audioPlayer).toHaveBeenCalledTimes(1);
+    expect(listeningSession).toHaveBeenCalledTimes(1);
+  });
 });

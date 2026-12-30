@@ -32,3 +32,9 @@ export function subscribeAudioModeEvent(event: AudioModeEvent, listener: Listene
     set.delete(listener);
   };
 }
+
+/** Pauses the audio player and the listening session, for sound that belongs to neither. */
+export function pauseOtherAudio(): void {
+  emitAudioModeEvent('audio-started');
+  emitAudioModeEvent('listening-started');
+}
