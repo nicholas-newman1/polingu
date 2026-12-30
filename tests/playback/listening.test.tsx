@@ -545,6 +545,28 @@ describe('the listening mini bar', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('/dashboard');
   });
 
+  test('makes way for the microphone once a conversation starts', async () => {
+    await startRecentlyAdded();
+    goTo('/conversation');
+    await settle();
+    expect(miniBar()).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Feminine/ }));
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: /^At a café/ }));
+    expect(screen.getByRole('button', { name: 'Talk' })).toBeInTheDocument();
+    expect(miniBar()).not.toBeInTheDocument();
+    // Nothing on this page could pause it any more.
+    expect(listeningElement().paused).toBe(true);
+
+    goTo('/dashboard');
+    fireEvent.click(within(miniBar()!).getByRole('button', { name: 'Play' }));
+    expect(listeningElement().paused).toBe(false);
+    goTo('/conversation');
+    expect(miniBar()).not.toBeInTheDocument();
+    expect(listeningElement().paused).toBe(true);
+  });
+
   test('tapping it opens the player', async () => {
     await startRecentlyAdded();
     goTo('/dashboard');

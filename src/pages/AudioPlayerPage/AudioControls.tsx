@@ -20,21 +20,11 @@ import FormatSizeIcon from '@mui/icons-material/FormatSize';
 import EditNoteIcon from '@mui/icons-material/EditNote';
 import CheckIcon from '@mui/icons-material/Check';
 import { styled } from '../../lib/styled';
+import { ControlsBar } from '../../components/audioStyles';
 import { AUDIO_PLAYER_CONTROLS_HEIGHT, BOTTOM_MENU_BAR_HEIGHT } from '../../constants/layout';
 import type { TranscriptFontSize } from '../../types/appSettings';
 import { formatDuration } from '../../lib/utils/formatDuration';
 import { useAudioPlayerContext } from '../../contexts/AudioPlayerContext';
-
-const ControlsBar = styled(Box)(({ theme }) => ({
-  position: 'fixed',
-  bottom: BOTTOM_MENU_BAR_HEIGHT,
-  left: 0,
-  right: 0,
-  backgroundColor: theme.palette.background.paper,
-  borderTop: `1px solid ${theme.palette.divider}`,
-  padding: theme.spacing(0.5, 2, 1),
-  zIndex: theme.zIndex.appBar + 1,
-}));
 
 const TimeRow = styled(Box)({
   display: 'flex',

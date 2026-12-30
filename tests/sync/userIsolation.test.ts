@@ -156,7 +156,11 @@ describe('signing out and in as someone else', () => {
 
     await firebaseSignsIn('learner-a');
 
-    expect(await appSettingsDoc.load()).toEqual({ autoPlayAudio: true, hidePolishText: true });
+    expect(await appSettingsDoc.load()).toEqual({
+      ...DEFAULT_APP_SETTINGS,
+      autoPlayAudio: true,
+      hidePolishText: true,
+    });
     expect(Object.keys(await declensionStorage.all.cards.loadCards())).toEqual(['1']);
   });
 
@@ -204,7 +208,7 @@ describe('starting offline with a remembered account', () => {
     setCachedUser(stub<User>({ uid: 'learner-a', email: 'a@example.com' }));
     network.goOffline();
 
-    expect(await appSettingsDoc.load()).toEqual({ autoPlayAudio: true, hidePolishText: false });
+    expect(await appSettingsDoc.load()).toEqual({ ...DEFAULT_APP_SETTINGS, autoPlayAudio: true });
 
     await saveUserData('appSettings', { autoPlayAudio: false, hidePolishText: false });
     network.goOnline();

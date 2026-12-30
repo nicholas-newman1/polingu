@@ -9,6 +9,7 @@ import { useAddToVocabulary } from '../contexts/AddToVocabularyContext';
 import { useAddSentence } from '../contexts/AddSentenceContext';
 import { useListening } from '../contexts/ListeningContext';
 import { useAudioPlayerContext } from '../contexts/AudioPlayerContext';
+import { useConversation } from '../contexts/ConversationContext';
 import { getQuickAddBottomOffset } from '../lib/quickAddBottomOffset';
 
 const SPRING_OUT = 'cubic-bezier(0.34, 1.56, 0.64, 1)';
@@ -122,6 +123,7 @@ export function QuickAddFab() {
   const { pathname } = useLocation();
   const { isActive, currentItem } = useListening();
   const { activeAudioId, audioItem } = useAudioPlayerContext();
+  const { conversation } = useConversation();
   const [open, setOpen] = useState(false);
   const fabRef = useRef<HTMLButtonElement | null>(null);
 
@@ -129,6 +131,7 @@ export function QuickAddFab() {
     pathname,
     listeningBarShown: Boolean(isActive && currentItem),
     audioMiniPlayerShown: Boolean(activeAudioId && audioItem),
+    talking: conversation.view === 'talk',
   });
 
   useEffect(() => {

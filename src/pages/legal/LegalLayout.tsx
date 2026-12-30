@@ -9,7 +9,7 @@ export const OPERATOR_NAME = 'Nicholas Newman';
 export const CONTACT_EMAIL = 'nicholas.newman1@hotmail.com';
 
 /** The date both documents last changed; update it with any change to either. */
-const LEGAL_LAST_UPDATED = 'November 29, 2026';
+const LEGAL_LAST_UPDATED = 'December 30, 2026';
 
 export function ContactLink() {
   return <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>;

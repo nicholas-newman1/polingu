@@ -53,9 +53,10 @@ export function PrivacyPolicyPage() {
         <ul>
           <li>
             <strong>Google</strong> (Firebase and Google Cloud) hosts the app and stores everything
-            above, in the United States. Google Cloud Text-to-Speech turns Polish text into audio.
-            reCAPTCHA checks requests come from the real app and collects information about your
-            device and browser to do so, under Google&apos;s{' '}
+            above, in the United States. Google Cloud Text-to-Speech turns Polish text into audio,
+            including what your partner says in a conversation. reCAPTCHA checks requests come from
+            the real app and collects information about your device and browser to do so, under
+            Google&apos;s{' '}
             <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer">
               privacy policy
             </a>
@@ -73,8 +74,12 @@ export function PrivacyPolicyPage() {
             sentences you add to your own vocabulary, and explains a word or short phrase when you
             ask for more about it, given the sentence it is in. {SITE_NAME} keeps those explanations
             without your account or the sentence, so the same question is answered again without
-            asking OpenAI. OpenAI doesn&apos;t use this data to train its models and may keep it for
-            up to 30 days to monitor for abuse.
+            asking OpenAI. In a conversation, it receives the situation you pick or describe, your
+            level, the forms you use about yourself, recordings of what you say, phrases you ask
+            for, the conversation so far and a few words you&apos;ve been reviewing, to write down
+            your speech, answer it and make the recap. {SITE_NAME} keeps neither the recordings nor
+            the conversation, only the sentences you save. OpenAI doesn&apos;t use this data to
+            train its models and may keep it for up to 30 days to monitor for abuse.
           </li>
           <li>
             <strong>Sentry</strong> receives a report when the app hits an error, so it can be

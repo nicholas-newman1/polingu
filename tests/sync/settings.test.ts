@@ -5,7 +5,7 @@ import {
   listeningSettingsDoc,
   userFiltersDoc,
 } from '../../src/lib/storage/userDocs';
-import { DEFAULT_APP_SETTINGS } from '../../src/types/appSettings';
+import { DEFAULT_APP_SETTINGS, type AppSettings } from '../../src/types/appSettings';
 import { DEFAULT_USER_FILTERS, type UserFilters } from '../../src/types/userFilters';
 import {
   DEFAULT_LISTENING_HUB_SELECTIONS,
@@ -205,7 +205,15 @@ describe('every settings doc round-trips through the server', () => {
       ...DEFAULT_USER_FILTERS,
       declension: { cases: ['Dative'], genders: ['Feminine'], number: 'Plural' },
     };
-    await appSettingsDoc.save({ autoPlayAudio: true, hidePolishText: true, dashboardOrder: ['x'] });
+    const settings: AppSettings = {
+      autoPlayAudio: true,
+      hidePolishText: true,
+      conversationLevel: 'B1',
+      conversationForms: 'feminine',
+      conversationSpeed: 0.85,
+      dashboardOrder: ['x'],
+    };
+    await appSettingsDoc.save(settings);
     await userFiltersDoc.save(filters);
     await saveDeckSettings(declensionStorage.all, { newCardsPerDay: 4 });
     await saveDeckSettings(aspectPairsStorage.all, { newCardsPerDay: 6 });
@@ -216,11 +224,7 @@ describe('every settings doc round-trips through the server', () => {
     for (const [name, data] of Object.entries(server)) seedDoc(name, data);
     await userDb.userData.clear();
 
-    expect(await appSettingsDoc.load()).toEqual({
-      autoPlayAudio: true,
-      hidePolishText: true,
-      dashboardOrder: ['x'],
-    });
+    expect(await appSettingsDoc.load()).toEqual(settings);
     expect(await userFiltersDoc.load()).toEqual(filters);
     expect(await loadDeckSettings(declensionStorage.all)).toEqual({ newCardsPerDay: 4 });
     expect(await loadDeckSettings(aspectPairsStorage.all)).toEqual({ newCardsPerDay: 6 });
@@ -229,7 +233,7 @@ describe('every settings doc round-trips through the server', () => {
 
 describe('guest', () => {
   test('gets the defaults and saving is a no-op', async () => {
-    await appSettingsDoc.save({ autoPlayAudio: true, hidePolishText: true });
+    await appSettingsDoc.save({ ...DEFAULT_APP_SETTINGS, autoPlayAudio: true });
     await saveDeckSettings(declensionStorage.all, { newCardsPerDay: 99 });
 
     expect(await appSettingsDoc.load()).toEqual(DEFAULT_APP_SETTINGS);

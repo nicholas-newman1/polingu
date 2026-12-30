@@ -37,3 +37,15 @@ export const MiniBarTrackInfo = styled(Box)({
   flex: 1,
   minWidth: 0,
 });
+
+/** Playback or recording controls pinned above the bottom menu. */
+export const ControlsBar = styled(Box)(({ theme }) => ({
+  position: 'fixed',
+  bottom: BOTTOM_MENU_BAR_HEIGHT,
+  left: 0,
+  right: 0,
+  backgroundColor: theme.palette.background.paper,
+  borderTop: `1px solid ${theme.palette.divider}`,
+  padding: theme.spacing(0.5, 2, 1),
+  zIndex: theme.zIndex.appBar + 1,
+}));

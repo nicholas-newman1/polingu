@@ -22,12 +22,15 @@ import { createAppTheme } from '../../../src/lib/theme';
 import { AuthContext } from '../../../src/contexts/AuthContext';
 import { SnackbarContext, type SnackbarContextType } from '../../../src/contexts/SnackbarContext';
 import { TranslationProvider } from '../../../src/contexts/TranslationContext';
+import { AppSettingsProvider } from '../../../src/contexts/AppSettingsContext';
 import { AudioPlayerProvider } from '../../../src/contexts/AudioPlayerContext';
 import { ListeningProvider } from '../../../src/contexts/ListeningContext';
+import { ConversationProvider } from '../../../src/contexts/ConversationContext';
 import { AudioLibraryPage } from '../../../src/pages/AudioLibraryPage';
 import { AudioPlayerPage } from '../../../src/pages/AudioPlayerPage';
 import { ListeningHubPage } from '../../../src/pages/ListeningHubPage';
 import { ListeningPlayerPage } from '../../../src/pages/ListeningPlayerPage';
+import { ConversationPage } from '../../../src/pages/ConversationPage';
 import { ListeningMiniBar } from '../../../src/components/ListeningMiniBar';
 import { userDb } from '../../../src/lib/offlineDb/userDb';
 import type { AudioItem, AudioQueue, SystemAudioItem } from '../../../src/types/audio';
@@ -191,14 +194,19 @@ export function renderApp({
               <AudioPlayerProvider>
                 <ListeningProvider>
                   <MemoryRouter initialEntries={[route]}>
-                    <Routes>
-                      <Route path="/audio" element={<AudioLibraryPage />} />
-                      <Route path="/audio/player" element={<AudioPlayerPage />} />
-                      <Route path="/listen" element={<ListeningHubPage />} />
-                      <Route path="/listen/play" element={<ListeningPlayerPage />} />
-                      <Route path="/dashboard" element={<h1>Dashboard</h1>} />
-                    </Routes>
-                    <ListeningMiniBar />
+                    <AppSettingsProvider>
+                      <ConversationProvider>
+                        <Routes>
+                          <Route path="/audio" element={<AudioLibraryPage />} />
+                          <Route path="/audio/player" element={<AudioPlayerPage />} />
+                          <Route path="/listen" element={<ListeningHubPage />} />
+                          <Route path="/listen/play" element={<ListeningPlayerPage />} />
+                          <Route path="/dashboard" element={<h1>Dashboard</h1>} />
+                          <Route path="/conversation" element={<ConversationPage />} />
+                        </Routes>
+                        <ListeningMiniBar />
+                      </ConversationProvider>
+                    </AppSettingsProvider>
                     <Probes />
                   </MemoryRouter>
                 </ListeningProvider>

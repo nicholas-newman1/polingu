@@ -9,6 +9,7 @@ import Headphones from '@mui/icons-material/Headphones';
 import Storage from '@mui/icons-material/Storage';
 import AutoAwesome from '@mui/icons-material/AutoAwesome';
 import PlaylistAdd from '@mui/icons-material/PlaylistAdd';
+import RecordVoiceOver from '@mui/icons-material/RecordVoiceOver';
 import type { ReviewDeckName } from '../hooks/useProgressStats';
 
 type ColorKey = 'primary' | 'info' | 'success' | 'warning' | 'secondary' | 'error';
@@ -85,6 +86,14 @@ export interface ExtraNavItem {
 }
 
 const EXTRA_NAV_ITEMS: ExtraNavItem[] = [
+  {
+    path: '/conversation',
+    icon: RecordVoiceOver,
+    label: 'Conversation',
+    description: 'Practise speaking aloud',
+    fullDescription: 'Talk with an AI partner in everyday situations, at your own pace',
+    colorKey: 'primary',
+  },
   {
     path: '/consonant-driller',
     icon: MusicNote,

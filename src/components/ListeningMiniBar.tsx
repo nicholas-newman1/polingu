@@ -7,6 +7,7 @@ import SkipNextIcon from '@mui/icons-material/SkipNext';
 import SkipPreviousIcon from '@mui/icons-material/SkipPrevious';
 import CloseIcon from '@mui/icons-material/Close';
 import { useListening } from '../contexts/ListeningContext';
+import { useConversation } from '../contexts/ConversationContext';
 import { MiniBar, MiniBarTrackInfo, TrackIcon } from './audioStyles';
 
 export function ListeningMiniBar() {
@@ -26,9 +27,12 @@ export function ListeningMiniBar() {
     previous,
     stop,
   } = useListening();
+  const { conversation } = useConversation();
 
   if (!isActive || !currentItem) return null;
   if (location.pathname === '/listen/play') return null;
+  // The microphone is in the same place.
+  if (location.pathname === '/conversation' && conversation.view === 'talk') return null;
 
   return (
     <MiniBar

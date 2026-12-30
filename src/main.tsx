@@ -24,6 +24,7 @@ import { ConjugationPage } from './pages/ConjugationPage';
 import { ModeSelectorPage } from './pages/ModeSelectorPage';
 import { AspectPairsPage } from './pages/AspectPairsPage';
 import { ConsonantDrillerPage } from './pages/ConsonantDrillerPage';
+import { ConversationPage } from './pages/ConversationPage';
 import { CustomVocabularyPage } from './pages/CustomVocabularyPage';
 import { CustomDeclensionPage } from './pages/CustomDeclensionPage';
 import { CustomSentencesPage } from './pages/CustomSentencesPage';
@@ -123,6 +124,7 @@ createRoot(document.getElementById('root')!, rootErrorOptions).render(
                                       path="/consonant-driller"
                                       element={<ConsonantDrillerPage />}
                                     />
+                                    <Route path="/conversation" element={<ConversationPage />} />
                                     <Route
                                       path="/my-vocabulary"
                                       element={<CustomVocabularyPage />}

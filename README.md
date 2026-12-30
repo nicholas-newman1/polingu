@@ -47,6 +47,17 @@ Vocabulary, sentences, and conjugation each support two practice directions, wit
 
 A dedicated listening mode turns your sentence, vocabulary, or declension decks into passive audio sessions. Choose an ordering (random, due-first, practice-ahead, learned-only, or recently-added), configure separate playback settings for learned vs. unfamiliar cards, and keep listening via a mini player that persists across the app. Listening is purely for reinforcement and does not affect SRS progress.
 
+### Conversation
+
+Speak Polish aloud with an AI partner. Pick a situation (a café, the doctor's, a chat with a friend) or type what your last lesson was about, and choose the level your partner speaks at.
+
+- **At your own pace** — Tap to talk, take as long as you need, tap to send. Nothing listens in between
+- **Listen first** — The partner answers aloud. The text, and then the English, stay hidden until you ask, and any line can be replayed or slowed down
+- **When a word is missing** — Say it in English, or ask "How do I say…?" and hear the Polish
+- **Recap** — Your partner never corrects you. The recap afterwards shows up to five things a Polish speaker would say differently, and saves the ones you want to your sentences with one tap
+- Your partner also uses words you've been reviewing, where they fit
+- Neither the recordings nor the conversation is stored
+
 ### Reader & Library
 
 Paste plain text or upload PDF books to your library and read them in-app. Text books render as continuous, responsive HTML with adjustable font size and are cached for offline reading; PDFs are rendered with `pdfjs-dist`. Tap any word or drag-select a phrase to translate it, save bookmarks, and pick up where you left off—reading progress is saved per book.

@@ -40,6 +40,7 @@ import { MissingSentencesPage } from '../../../../src/pages/MissingSentencesPage
 import { VocabularyPage } from '../../../../src/pages/VocabularyPage';
 import { ConjugationPage } from '../../../../src/pages/ConjugationPage';
 import { DashboardPage } from '../../../../src/pages/DashboardPage';
+import { ConversationPage } from '../../../../src/pages/ConversationPage';
 import { useReviewDataLoading } from '../../../../src/hooks/useReviewData';
 
 function OtherPage({ name }: { name: string }) {
@@ -118,6 +119,7 @@ export function App({ route }: { route: string }) {
                                     element={<CustomDeclensionPage />}
                                   />
                                   <Route path="/my-sentences" element={<CustomSentencesPage />} />
+                                  <Route path="/conversation" element={<ConversationPage />} />
                                   <Route path="/settings" element={<SettingsPage />} />
                                   <Route path="/library" element={<LibraryPage />} />
                                   <Route path="/reader/:bookId" element={<ReaderPage />} />

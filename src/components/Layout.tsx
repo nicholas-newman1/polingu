@@ -17,6 +17,7 @@ import { PageTitleContext, PageTitleProvider } from '../contexts/PageTitleContex
 import { AddToVocabularyProvider } from '../contexts/AddToVocabularyContext';
 import { ExplainTranslationProvider } from '../contexts/ExplainTranslationContext';
 import { AddSentenceProvider } from '../contexts/AddSentenceContext';
+import { ConversationProvider } from '../contexts/ConversationContext';
 import { ListeningMiniBar } from './ListeningMiniBar';
 import { HEADER_HEIGHT } from '../constants/layout';
 
@@ -75,6 +76,7 @@ const PAGE_TITLES: Record<string, string> = {
   '/conjugation/production': 'Production',
   '/aspect-pairs': 'Aspect Pairs',
   '/consonant-driller': 'Consonant Driller',
+  '/conversation': 'Conversation',
   '/my-vocabulary': 'My Vocabulary',
   '/my-declensions': 'My Declensions',
   '/my-sentences': 'My Sentences',
@@ -175,7 +177,9 @@ function LayoutContent() {
 export function Layout() {
   return (
     <PageTitleProvider>
-      <LayoutContent />
+      <ConversationProvider>
+        <LayoutContent />
+      </ConversationProvider>
     </PageTitleProvider>
   );
 }
