@@ -102,19 +102,23 @@ export async function readDailyAllowance(
   };
 }
 
-/** Spends one of the learner's daily CEFR checks; false when today's are used up. */
-export function reserveAiAssessment(userId: string): Promise<boolean> {
+/** Spends one use of `allowance`; false when today's are used up. */
+export function reserveDailyAllowance(
+  userId: string,
+  allowance: DailyAllowance,
+  limit: number
+): Promise<boolean> {
   return db.runTransaction(async (tx) => {
-    const allowance = await readDailyAllowance(
-      tx,
-      userId,
-      'aiAssessments',
-      MAX_AI_ASSESSMENTS_PER_DAY
-    );
-    if (allowance.exhausted) return false;
-    allowance.spend();
+    const { exhausted, spend } = await readDailyAllowance(tx, userId, allowance, limit);
+    if (exhausted) return false;
+    spend();
     return true;
   });
+}
+
+/** Spends one of the learner's daily CEFR checks; false when today's are used up. */
+export function reserveAiAssessment(userId: string): Promise<boolean> {
+  return reserveDailyAllowance(userId, 'aiAssessments', MAX_AI_ASSESSMENTS_PER_DAY);
 }
 
 export function cleanTextForCacheKey(text: string): string {

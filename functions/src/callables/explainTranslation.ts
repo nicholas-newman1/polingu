@@ -8,7 +8,7 @@ import { assertNotKilled } from '../shared/killSwitch.js';
 import {
   getNextMidnightUTC,
   MAX_EXPLANATIONS_PER_DAY,
-  readDailyAllowance,
+  reserveDailyAllowance,
 } from '../shared/rateLimits.js';
 import {
   EXPLANATION_SCHEMA,
@@ -76,17 +76,7 @@ async function readCached(
 
 /** Spends one of the learner's explanations for today, or refuses once they are used up. */
 async function reserveExplanation(userId: string, resetTime: string): Promise<void> {
-  const allowed = await db.runTransaction(async (tx) => {
-    const allowance = await readDailyAllowance(
-      tx,
-      userId,
-      'explanations',
-      MAX_EXPLANATIONS_PER_DAY
-    );
-    if (allowance.exhausted) return false;
-    allowance.spend();
-    return true;
-  });
+  const allowed = await reserveDailyAllowance(userId, 'explanations', MAX_EXPLANATIONS_PER_DAY);
   if (!allowed) throw new HttpsError('resource-exhausted', `EXPLAIN_LIMIT_DAILY:${resetTime}`);
 }
 

@@ -25,7 +25,7 @@
 Anyone with a Google account can sign in, so treat everything a signed-in learner can reach as public. The likely attacker is someone scripting the app to run up costs, not someone stealing data. Check every change that adds or alters a callable, trigger, task, upload path, rule or response header against these rules before pushing it.
 
 - Paid work started by learners: any code a non-admin's request or write can start that calls OpenAI, DeepL, Text-to-Speech or Whisper needs all of the following:
-  - a per-user daily allowance (`readDailyAllowance` and `reserveAiAssessment` in `functions/src/shared/rateLimits.ts`);
+  - a per-user daily allowance (`reserveDailyAllowance` in `functions/src/shared/rateLimits.ts`);
   - a kill-switch check (`assertNotKilled` or `isKilled`);
   - size limits on the input;
   - an admin bypass.
