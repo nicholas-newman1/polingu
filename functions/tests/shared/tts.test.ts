@@ -25,6 +25,12 @@ describe('synthesizeChunkedTTS', () => {
     ]);
   });
 
+  test('uses another voice when asked to', async () => {
+    const voice = { languageCode: 'pl-PL', name: 'pl-PL-Wavenet-F' };
+    await synthesizeChunkedTTS('Dzień dobry.', voice);
+    expect(tts.requests[0].voice).toEqual(voice);
+  });
+
   test('splits long text at sentence ends into requests under the byte limit', async () => {
     const text = sentences(10, 1000);
     await synthesizeChunkedTTS(text);

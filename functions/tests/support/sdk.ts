@@ -102,6 +102,7 @@ type ChatParams = {
 type ChatReply = string | null | Error;
 
 export interface FakeTranscription {
+  text?: string;
   duration?: number;
   segments?: Array<{ text: string; start: number; end: number }>;
   words?: Array<{ word: string; start: number; end: number }>;
@@ -114,6 +115,7 @@ class FakeOpenAIState {
   /** The client options (timeout, maxRetries) given with each chat request. */
   readonly chatOptions: unknown[] = [];
   readonly transcriptionRequests: Array<Record<string, unknown>> = [];
+  readonly transcriptionOptions: unknown[] = [];
   private replies: ChatReply[] = [];
   private fallback: ((params: ChatParams) => ChatReply) | null = null;
   transcription: FakeTranscription | Error = { duration: 0, segments: [], words: [] };
@@ -137,8 +139,9 @@ class FakeOpenAIState {
     return { choices: [{ message: { content: reply } }] };
   }
 
-  async transcribe(params: Record<string, unknown>) {
+  async transcribe(params: Record<string, unknown>, options?: unknown) {
     this.transcriptionRequests.push(params);
+    this.transcriptionOptions.push(options);
     if (this.transcription instanceof Error) throw this.transcription;
     return this.transcription;
   }
@@ -148,6 +151,7 @@ class FakeOpenAIState {
     this.chatRequests.length = 0;
     this.chatOptions.length = 0;
     this.transcriptionRequests.length = 0;
+    this.transcriptionOptions.length = 0;
     this.replies = [];
     this.fallback = null;
     this.transcription = { duration: 0, segments: [], words: [] };
@@ -163,7 +167,10 @@ class FakeOpenAIClient {
     },
   };
   audio = {
-    transcriptions: { create: (params: Record<string, unknown>) => openai.transcribe(params) },
+    transcriptions: {
+      create: (params: Record<string, unknown>, options?: unknown) =>
+        openai.transcribe(params, options),
+    },
   };
 
   constructor({ apiKey }: { apiKey: string }) {
@@ -175,14 +182,19 @@ class FakeOpenAIClient {
 
 type TtsRequest = { input: { text: string }; voice: unknown; audioConfig: unknown };
 
+type TtsResult = Buffer | null | Error;
+
 class FakeTts {
   readonly requests: TtsRequest[] = [];
-  /** Returns the audio for a text; null means "no audioContent", an Error fails the call. */
-  respond: (text: string) => Buffer | null | Error = (text) => Buffer.from(`mp3(${text})`);
+  /**
+   * Returns the audio for a text; null means "no audioContent", an Error fails the call, and
+   * a promise that never settles hangs it.
+   */
+  respond: (text: string) => TtsResult | Promise<TtsResult> = (text) => Buffer.from(`mp3(${text})`);
 
   async synthesize(request: TtsRequest) {
     this.requests.push(request);
-    const result = this.respond(request.input.text);
+    const result = await this.respond(request.input.text);
     if (result instanceof Error) throw result;
     return [{ audioContent: result ?? undefined }];
   }

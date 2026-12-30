@@ -99,6 +99,30 @@ describe('requestJsonCompletion', () => {
     openai.replyWith(new Error('429 Too Many Requests'));
     await expect(complete()).rejects.toThrow('429 Too Many Requests');
   });
+
+  test('passes the timeout and retries on to the client', async () => {
+    openai.replyWith('{"items":[]}');
+    const request = { timeout: 5_000, maxRetries: 1 };
+    await requestJsonCompletion<Answer>(await createOpenAI('key'), params, requireItems, {
+      request,
+    });
+    expect(openai.chatOptions).toEqual([request]);
+  });
+
+  test.each([
+    ['logs an answer it cannot use', undefined, true],
+    ['keeps a personal answer out of the logs', { personal: true }, false],
+  ])('%s', async (_case, options, logged) => {
+    openai.replyWith('Moja siostra ma na imię Ola.');
+    const client = await createOpenAI('key');
+    await expect(
+      requestJsonCompletion<Answer>(client, params, requireItems, options)
+    ).rejects.toThrow('Failed to parse AI response.');
+
+    const log = JSON.stringify(vi.mocked(console.error).mock.calls);
+    expect(log).toContain('Failed to parse AI response');
+    expect(log.includes('Ola')).toBe(logged);
+  });
 });
 
 describe('createOpenAI', () => {

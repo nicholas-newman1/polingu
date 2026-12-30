@@ -3,7 +3,8 @@ import { db } from './firebase.js';
 
 /**
  * `ai` covers OpenAI calls that learners' own content or requests trigger, outside the other
- * three: CEFR checks and word explanations.
+ * three: CEFR checks, word explanations and conversations. With only `audio` off, conversations
+ * go on without a voice.
  */
 export type KillSwitchFlag = 'translate' | 'audio' | 'books' | 'ai';
 

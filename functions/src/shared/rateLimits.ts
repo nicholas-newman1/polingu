@@ -69,12 +69,20 @@ export async function reserveTranslationBudget(
 }
 
 /** Paid work a learner may start a limited number of times per UTC day. */
-export type DailyAllowance = 'aiAssessments' | 'audioItems' | 'explanations';
+export type DailyAllowance =
+  'aiAssessments' | 'audioItems' | 'conversation' | 'conversationRecaps' | 'explanations';
 
 /** CEFR level checks a learner's custom vocabulary examples may use per day. */
 export const MAX_AI_ASSESSMENTS_PER_DAY = 100;
 /** Word and phrase explanations a learner may have OpenAI write per day; cached ones are free. */
 export const MAX_EXPLANATIONS_PER_DAY = 50;
+/**
+ * Conversation requests a learner may make per day. A turn takes two, one to write down what
+ * they said and one for the answer, so this is about five conversations of ten turns.
+ */
+export const MAX_CONVERSATION_REQUESTS_PER_DAY = 120;
+/** Recaps are counted apart, so using up the requests mid-conversation still leaves its recap. */
+export const MAX_CONVERSATION_RECAPS_PER_DAY = 10;
 /** Audio items (uploads or text-to-audio) a learner may create per day, deleted ones included. */
 export const MAX_AUDIO_ITEMS_PER_DAY = 5;
 

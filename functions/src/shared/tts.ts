@@ -58,7 +58,7 @@ function chunkTextForTTS(text: string): string[] {
   return chunks.filter(Boolean);
 }
 
-export async function synthesizeChunkedTTS(text: string): Promise<Buffer> {
+export async function synthesizeChunkedTTS(text: string, voice = TTS_VOICE): Promise<Buffer> {
   const client = await getTtsClient();
   const chunks = chunkTextForTTS(text);
   const audioChunks: Buffer[] = [];
@@ -66,7 +66,7 @@ export async function synthesizeChunkedTTS(text: string): Promise<Buffer> {
   for (const chunk of chunks) {
     const [ttsResponse] = await client.synthesizeSpeech({
       input: { text: chunk },
-      voice: TTS_VOICE,
+      voice,
       audioConfig: AUDIO_CONFIG,
     });
     if (!ttsResponse.audioContent) throw new Error('TTS produced no audio.');
