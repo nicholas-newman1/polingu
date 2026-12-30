@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
-import { EditSentenceModal } from '../components/EditSentenceModal';
+import { EditSentenceModal, type NewSentenceValues } from '../components/EditSentenceModal';
 import { customSentenceStorage } from '../lib/storage/customSentences';
 import { findCustomSentenceWithSamePolish } from '../lib/utils/findDuplicateCustomSentence';
 import type { Sentence } from '../types/sentences';
@@ -9,7 +9,8 @@ import { useReprioritizeSentence } from '../hooks/useReprioritizeSentence';
 import { useCustomItemWrites } from '../hooks/useCustomItemWrites';
 
 interface AddSentenceContextType {
-  openAddSentence: (initialValues?: { polish?: string; english?: string }) => void;
+  /** `onAdd` is told the Polish the sentence was added with. */
+  openAddSentence: (initialValues?: NewSentenceValues, onAdd?: (polish: string) => void) => void;
 }
 
 export const AddSentenceContext = createContext<AddSentenceContextType | null>(null);
@@ -20,24 +21,28 @@ interface AddSentenceProviderProps {
 
 export function AddSentenceProvider({ children }: AddSentenceProviderProps) {
   const [modalOpen, setModalOpen] = useState(false);
-  const [initialValues, setInitialValues] = useState<
-    { polish?: string; english?: string } | undefined
-  >();
+  const [request, setRequest] = useState<{
+    initialValues?: NewSentenceValues;
+    onAdd?: (polish: string) => void;
+  }>({});
   const { customSentences, setCustomSentences } = useSentences();
   const { showDuplicateError } = useReprioritizeSentence();
   const { add } = useCustomItemWrites(customSentenceStorage, setCustomSentences);
 
-  const openAddSentence = useCallback((values?: { polish?: string; english?: string }) => {
-    setInitialValues(values);
-    setModalOpen(true);
-  }, []);
+  const openAddSentence = useCallback<AddSentenceContextType['openAddSentence']>(
+    (initialValues, onAdd) => {
+      setRequest({ initialValues, onAdd });
+      setModalOpen(true);
+    },
+    []
+  );
 
   // Translatable text reads this context, so a stable value keeps every word from re-rendering.
   const value = useMemo(() => ({ openAddSentence }), [openAddSentence]);
 
   const handleClose = () => {
     setModalOpen(false);
-    setInitialValues(undefined);
+    setRequest({});
   };
 
   const handleSave = (sentenceData: Omit<Sentence, 'id'>) => {
@@ -46,6 +51,7 @@ export function AddSentenceProvider({ children }: AddSentenceProviderProps) {
       showDuplicateError(duplicate.id);
       return false;
     }
+    request.onAdd?.(sentenceData.polish);
     return add(createCustomItem(sentenceData));
   };
 
@@ -57,7 +63,7 @@ export function AddSentenceProvider({ children }: AddSentenceProviderProps) {
         onClose={handleClose}
         onSave={handleSave}
         sentence={null}
-        initialValues={initialValues}
+        initialValues={request.initialValues}
       />
     </AddSentenceContext.Provider>
   );

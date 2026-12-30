@@ -35,6 +35,9 @@ interface FormData {
   tags: string[];
 }
 
+/** What the form for a new sentence starts with. */
+export type NewSentenceValues = Partial<Pick<Sentence, 'polish' | 'english' | 'level'>>;
+
 interface EditSentenceModalProps {
   open: boolean;
   onClose: () => void;
@@ -42,16 +45,16 @@ interface EditSentenceModalProps {
   /** The sentence to edit, or null to add a new one. */
   sentence: Sentence | null;
   onAudioUpdated?: (audioUrl: string) => void;
-  initialValues?: { polish?: string; english?: string };
+  initialValues?: NewSentenceValues;
 }
 
 const getDefaultValues = (
   sentence: Sentence | null,
-  initialValues?: { polish?: string; english?: string }
+  initialValues?: NewSentenceValues
 ): FormData => ({
   polish: sentence?.polish || initialValues?.polish || '',
   english: sentence?.english || initialValues?.english || '',
-  level: sentence?.level || 'A1',
+  level: sentence?.level || initialValues?.level || 'A1',
   tags: sentence?.tags || [],
 });
 

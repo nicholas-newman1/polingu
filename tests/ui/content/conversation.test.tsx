@@ -714,6 +714,40 @@ describe('recap', () => {
     );
   });
 
+  test('a correction can be edited before it is saved', async () => {
+    await openPageAgain();
+    fireEvent.click(button('A2'));
+    fireEvent.click(scene());
+    await myTurn();
+    await takeTurn();
+    fireEvent.click(button('Finish'));
+    await recapHeading();
+
+    fireEvent.click(button('Edit first'));
+    const dialog = await findDialog('Add Sentence');
+    const polish = within(dialog).getByRole('textbox', { name: /Polish/ });
+    expect(polish).toHaveValue(CORRECTION.polish);
+    expect(within(dialog).getByRole('textbox', { name: /English/ })).toHaveValue(
+      CORRECTION.english
+    );
+    type(polish, 'Poproszę dużą kawę z mlekiem.');
+    await press(within(dialog).getByRole('button', { name: 'Add Sentence' }));
+    await waitForDialogsToClose();
+
+    // The correction counts as saved, although its own wording isn't.
+    expect(button('In your sentences')).toBeInTheDocument();
+    expect(queryButton('Edit first')).toBeNull();
+    await waitFor(() =>
+      expect(Object.values(serverItems(UID, 'customSentences'))).toEqual([
+        expect.objectContaining({
+          polish: 'Poproszę dużą kawę z mlekiem.',
+          english: CORRECTION.english,
+          level: 'A2',
+        }),
+      ])
+    );
+  });
+
   test('knows a sentence the learner already has', async () => {
     seedCustom(UID, 'customSentences', [
       sentence('s1', CORRECTION.polish, 'A large coffee, please.'),

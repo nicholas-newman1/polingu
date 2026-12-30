@@ -54,7 +54,7 @@ Speak Polish aloud with an AI partner. Pick a situation (a café, the doctor's, 
 - **At your own pace** — Tap to talk, take as long as you need, tap to send. Nothing listens in between
 - **Listen first** — The partner answers aloud. The text, and then the English, stay hidden until you ask, and any line can be replayed or slowed down
 - **When a word is missing** — Say it in English, or ask "How do I say…?" and hear the Polish
-- **Recap** — Your partner never corrects you. The recap afterwards shows up to five things a Polish speaker would say differently, and saves the ones you want to your sentences with one tap
+- **Recap** — Your partner never corrects you. The recap afterwards shows up to five things a Polish speaker would say differently, and saves the ones you want to your sentences, as they are or edited first
 - Your partner also uses words you've been reviewing, where they fit
 - Neither the recordings nor the conversation is stored
 
