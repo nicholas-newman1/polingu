@@ -10,6 +10,8 @@ export function phonePreviewConfig(domain?: string, port = 5173): InlineConfig {
     define: {
       __BUILD_VERSION__: JSON.stringify(process.env.BUILD_NUMBER || 'dev'),
       __COMMIT_SHA__: JSON.stringify(process.env.COMMIT_SHA || 'local'),
+      // The preview has a public address, so it must not serve this PC's App Check token.
+      'import.meta.env.VITE_APP_CHECK_DEBUG_TOKEN': 'undefined',
     },
     experimental: { bundledDev: true },
     oxc: false,
