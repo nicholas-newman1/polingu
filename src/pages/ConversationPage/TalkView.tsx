@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Box, Button, IconButton, Stack, Typography } from '@mui/material';
+import { Box, Button, IconButton, Typography } from '@mui/material';
 import Close from '@mui/icons-material/Close';
 import Replay from '@mui/icons-material/Replay';
 import { styled } from '../../lib/styled';
-import { CONVERSATION_CONTROLS_HEIGHT } from '../../constants/layout';
+import { CONVERSATION_CONTROLS_HEIGHT, HEADER_HEIGHT } from '../../constants/layout';
 import { useConversation } from '../../contexts/ConversationContext';
 import { useRecorder } from '../../hooks/useRecorder';
 import { pauseOtherAudio } from '../../lib/audio/audioModeBus';
@@ -17,6 +17,19 @@ import { Notice } from './Notice';
 import { PhraseDialog } from './PhraseDialog';
 import { SaveSentenceButton } from './SaveSentenceButton';
 import { TalkControls } from './TalkControls';
+
+/** Stays under the app's header as the lines scroll past, to keep Finish within reach. */
+const TopRow = styled(Box)(({ theme }) => ({
+  position: 'sticky',
+  top: HEADER_HEIGHT,
+  zIndex: 1,
+  display: 'flex',
+  alignItems: 'center',
+  gap: theme.spacing(2),
+  padding: theme.spacing(1, 0),
+  margin: theme.spacing(-1, 0, 1),
+  backgroundColor: theme.palette.background.default,
+}));
 
 const Lines = styled(Box)(({ theme }) => ({
   display: 'flex',
@@ -82,7 +95,7 @@ export function TalkView({ topic }: { topic: ConversationTopic }) {
 
   return (
     <>
-      <Stack direction="row" spacing={2} alignItems="center" sx={{ mb: 2 }}>
+      <TopRow>
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Typography variant="h6" component="h1" fontWeight={700} lineHeight={1.3} noWrap>
             {topic.title}
@@ -94,7 +107,7 @@ export function TalkView({ topic }: { topic: ConversationTopic }) {
         <Button variant="outlined" size="small" disabled={midTurn} onClick={finish}>
           {spoken ? 'Finish' : 'Leave'}
         </Button>
-      </Stack>
+      </TopRow>
 
       <Lines>
         <Box role="log" aria-label="Conversation" sx={{ display: 'contents' }}>
