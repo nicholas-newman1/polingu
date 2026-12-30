@@ -94,9 +94,11 @@ export function PrivacyPolicyPage() {
       <Section title="On your device">
         <p>
           The app keeps copies of your data, books and audio in your browser&apos;s storage so it
-          works offline, and remembers preferences such as the colour theme. Signing out removes
-          your progress and cards from the device. To remove everything, including cached books and
-          audio, clear this site&apos;s data in your browser settings.
+          works offline, and remembers preferences such as the colour theme. If you say your answers
+          aloud when reviewing sentences, those recordings never leave your device, and are gone
+          when you move on to the next card. Signing out removes your progress and cards from the
+          device. To remove everything, including cached books and audio, clear this site&apos;s
+          data in your browser settings.
         </p>
       </Section>
 

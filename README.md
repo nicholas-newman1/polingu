@@ -58,6 +58,8 @@ Speak Polish aloud with an AI partner. Pick a situation (a café, the doctor's, 
 - Your partner also uses words you've been reviewing, where they fit
 - Neither the recordings nor the conversation is stored
 
+In English → Polish sentence reviews, the microphone button on the card turns on **speak first**: say your answer, then hear it next to the card's audio. Those recordings stay on your device.
+
 ### Reader & Library
 
 Paste plain text or upload PDF books to your library and read them in-app. Text books render as continuous, responsive HTML with adjustable font size and are cached for offline reading; PDFs are rendered with `pdfjs-dist`. Tap any word or drag-select a phrase to translate it, save bookmarks, and pick up where you left off—reading progress is saved per book.

@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Box, Chip, Stack } from '@mui/material';
 import { styled } from '../../../lib/styled';
 import { FlashcardShell, type ReviewFlashcardProps } from '../../../components/FlashcardShell';
@@ -9,8 +9,10 @@ import { renderTappableText } from '../../../lib/renderTappableText';
 import type { Sentence, CEFRLevel } from '../../../types/sentences';
 import type { TranslationDirection } from '../../../types/common';
 import { useAudioPlayer } from '../../../hooks/useAudioPlayer';
+import { useSpeechPlayer } from '../../../hooks/useSpeechPlayer';
 import { useAppSettings } from '../../../contexts/AppSettingsContext';
 import { useConfirm } from '../../../hooks/useConfirm';
+import { CompareButtons, SpeakFirstActions, SpeakFirstToggle } from './SpeakFirst';
 
 interface SentenceFlashcardProps extends ReviewFlashcardProps {
   sentence: Sentence;
@@ -71,13 +73,44 @@ export function SentenceFlashcard({
 
   const isPolishToEnglish = direction === 'pl-to-en';
 
-  const { isPlaying, toggleAudio, hasAudio } = useAudioPlayer({
+  const { isPlaying, toggleAudio, stopAudio, hasAudio } = useAudioPlayer({
     audioUrl: sentence.audioUrl,
     cardId: sentence.id,
     autoPlayOnMount: isPolishToEnglish,
     autoPlayOnReveal: !isPolishToEnglish,
     revealed,
   });
+
+  // The learner's recording of their answer, which never leaves the device.
+  const [spokenUrl, setSpokenUrl] = useState<string | null>(null);
+  const spokenPlayer = useSpeechPlayer();
+  useEffect(() => {
+    if (spokenUrl) return () => URL.revokeObjectURL(spokenUrl);
+  }, [spokenUrl]);
+
+  const toggleCardAudio = () => {
+    spokenPlayer.stop();
+    toggleAudio();
+  };
+
+  const toggleSpoken = () => {
+    if (!spokenUrl) return;
+    stopAudio();
+    if (spokenPlayer.playingUrl) spokenPlayer.stop();
+    else spokenPlayer.play(spokenUrl);
+  };
+
+  const revealActions =
+    !isPolishToEnglish && settings.speakFirst ? (
+      <SpeakFirstActions
+        onStart={stopAudio}
+        onSpoken={(recording) => {
+          setSpokenUrl(URL.createObjectURL(recording));
+          setRevealed(true);
+        }}
+        onReveal={() => setRevealed(true)}
+      />
+    ) : undefined;
 
   const tappableTextOptions = useMemo(
     () => ({
@@ -115,8 +148,9 @@ export function SentenceFlashcard({
 
   const headerActions = (
     <>
-      {hasAudio && <AudioButton isPlaying={isPlaying} onToggle={toggleAudio} />}
+      {hasAudio && <AudioButton isPlaying={isPlaying} onToggle={toggleCardAudio} />}
       {hasAudio && isPolishToEnglish && <HidePolishButton />}
+      {!isPolishToEnglish && <SpeakFirstToggle />}
     </>
   );
 
@@ -139,6 +173,12 @@ export function SentenceFlashcard({
     <>
       {isPolishToEnglish && tags}
       <AnswerTextBox sx={{ mb: 2 }}>{answerContent}</AnswerTextBox>
+      {spokenUrl && (
+        <CompareButtons
+          spoken={{ isPlaying: !!spokenPlayer.playingUrl, onToggle: toggleSpoken }}
+          card={hasAudio ? { isPlaying, onToggle: toggleCardAudio } : undefined}
+        />
+      )}
     </>
   );
 
@@ -151,6 +191,7 @@ export function SentenceFlashcard({
         maxWidth={520}
         canEdit={canEdit}
         onReveal={() => setRevealed(true)}
+        revealActions={revealActions}
         onDelete={handleDelete}
         header={header}
         headerActions={headerActions}

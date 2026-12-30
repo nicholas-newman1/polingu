@@ -208,6 +208,7 @@ describe('every settings doc round-trips through the server', () => {
     const settings: AppSettings = {
       autoPlayAudio: true,
       hidePolishText: true,
+      speakFirst: true,
       conversationLevel: 'B1',
       conversationForms: 'feminine',
       conversationSpeed: 0.85,

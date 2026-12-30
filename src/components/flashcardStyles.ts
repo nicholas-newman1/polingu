@@ -1,4 +1,4 @@
-import { Box, Card, Chip, Typography } from '@mui/material';
+import { Box, Button, Card, Chip, Typography } from '@mui/material';
 import { styled } from '../lib/styled';
 import { alpha } from '../lib/theme';
 import { HEADER_HEIGHT } from '../constants/layout';
@@ -43,6 +43,16 @@ export const FlashcardSurface = styled(Card)<{
     },
   };
 });
+
+/** The one thing to do with a card that hasn't been revealed yet. */
+export const RevealButton = styled(Button)(({ theme }) => ({
+  marginTop: 'auto',
+  backgroundColor: theme.palette.primary.main,
+  boxShadow: `0 4px 14px ${alpha(theme.palette.primary.main, 0.3)}`,
+  '&:hover': {
+    backgroundColor: theme.palette.primary.dark,
+  },
+}));
 
 export const FlashcardMetaChip = styled(Chip)(({ theme }) => ({
   backgroundColor: theme.palette.background.default,

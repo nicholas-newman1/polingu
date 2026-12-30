@@ -8,7 +8,7 @@ import { alpha } from '../lib/theme';
 import type { Grade } from 'ts-fsrs';
 import { RatingButtons, type RatingIntervals } from './RatingButtons';
 import { BoxIconButton } from './BoxIconButton';
-import { FlashcardSurface, FlashcardWrapper } from './flashcardStyles';
+import { FlashcardSurface, FlashcardWrapper, RevealButton } from './flashcardStyles';
 import { CardStackLayers } from './CardStackLayers';
 import {
   ratingToCompletionOutcome,
@@ -40,6 +40,8 @@ interface FlashcardShellProps extends ReviewFlashcardProps {
   maxWidth?: number;
   canEdit?: boolean;
   onReveal: () => void;
+  /** Shown in place of the Reveal Answer button, for cards revealed another way. */
+  revealActions?: ReactNode;
   onDelete?: () => void;
   header?: ReactNode;
   headerActions?: ReactNode;
@@ -52,15 +54,6 @@ const NextButton = styled(Button)(({ theme }) => ({
   backgroundColor: theme.palette.text.primary,
   '&:hover': {
     backgroundColor: theme.palette.text.secondary,
-  },
-}));
-
-const RevealButton = styled(Button)(({ theme }) => ({
-  marginTop: 'auto',
-  backgroundColor: theme.palette.primary.main,
-  boxShadow: `0 4px 14px ${alpha(theme.palette.primary.main, 0.3)}`,
-  '&:hover': {
-    backgroundColor: theme.palette.primary.dark,
   },
 }));
 
@@ -115,6 +108,7 @@ interface FlashcardBottomActionsProps {
   intervals?: RatingIntervals;
   reassessIntervals?: RatingIntervals;
   onReveal: () => void;
+  revealActions?: ReactNode;
   onTriggerExit: (outcome: CardCompletionOutcome, onComplete: () => void) => void;
   onRate?: (rating: Grade) => void;
   onReassess?: (rating: Grade) => void;
@@ -131,6 +125,7 @@ function FlashcardBottomActions({
   intervals,
   reassessIntervals,
   onReveal,
+  revealActions,
   onTriggerExit,
   onRate,
   onReassess,
@@ -148,9 +143,11 @@ function FlashcardBottomActions({
   if (!revealed) {
     return (
       <Stack spacing={1}>
-        <RevealButton fullWidth size="large" variant="contained" onClick={onReveal}>
-          Reveal Answer
-        </RevealButton>
+        {revealActions ?? (
+          <RevealButton fullWidth size="large" variant="contained" onClick={onReveal}>
+            Reveal Answer
+          </RevealButton>
+        )}
         {backButton}
       </Stack>
     );
@@ -254,6 +251,7 @@ export function FlashcardShell({
   maxWidth = 420,
   canEdit = false,
   onReveal,
+  revealActions,
   onRate,
   onReassess,
   onNext,
@@ -317,6 +315,7 @@ export function FlashcardShell({
           intervals={intervals}
           reassessIntervals={reassessIntervals}
           onReveal={onReveal}
+          revealActions={revealActions}
           onTriggerExit={triggerExit}
           onRate={onRate}
           onReassess={onReassess}
