@@ -186,7 +186,8 @@ export function ListeningProvider({ children }: { children: ReactNode }) {
       audio.onerror = () => {
         if (attemptRef.current === attempt) void skip();
       };
-      if (audio.getAttribute('src') !== url) {
+      // A clip that failed to load is not tried again without being told to.
+      if (audio.getAttribute('src') !== url || audio.error) {
         audio.setAttribute('src', url);
         audio.load();
       }

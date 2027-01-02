@@ -75,7 +75,7 @@ describe('loading cards', () => {
     network.goOffline();
 
     expect(await storage().loadCards()).toEqual(saved);
-    expect(remote.callsTo('getDocs', 'getDocsFromServer')).toEqual([]);
+    expect(remote.callsTo('getDocsFromServer')).toEqual([]);
   });
 
   test('offline with nothing cached returns no cards without calling the server', async () => {
@@ -86,18 +86,10 @@ describe('loading cards', () => {
     expect(remote.calls).toEqual([]);
   });
 
-  test('falls back to the SDK cache when the server read fails', async () => {
+  test('returns no cards, rather than throwing, when the server read fails', async () => {
     signIn(UID);
     remote.seed(`${cardsPath}/1`, serverCard(1, '2026-11-20T10:00:00Z'));
     remote.fail({ op: 'getDocsFromServer' });
-
-    expect(Object.keys(await storage().loadCards())).toEqual(['1']);
-  });
-
-  test('returns no cards, rather than throwing, when every read fails', async () => {
-    signIn(UID);
-    remote.seed(`${cardsPath}/1`, serverCard(1, '2026-11-20T10:00:00Z'));
-    remote.fail({ op: ['getDocsFromServer', 'getDocs'] });
 
     expect(await storage().loadCards()).toEqual({});
   });

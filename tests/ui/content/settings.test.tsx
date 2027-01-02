@@ -234,12 +234,13 @@ describe('Offline audio', () => {
   });
 
   test('clearing the cache removes the downloaded audio', async () => {
+    seedContentWithAudio();
     audioCaches.stores.set(
       AUDIO_CACHE,
-      new Set(['https://audio.test/a.mp3', 'https://audio.test/b.mp3'])
+      new Set(['https://audio.test/s1.mp3', 'https://audio.test/v1.mp3'])
     );
-    audioCaches.fileBytes.set('https://audio.test/a.mp3', 1.5 * 1024 * 1024);
-    audioCaches.fileBytes.set('https://audio.test/b.mp3', 1.5 * 1024 * 1024);
+    audioCaches.fileBytes.set('https://audio.test/s1.mp3', 1.5 * 1024 * 1024);
+    audioCaches.fileBytes.set('https://audio.test/v1.mp3', 1.5 * 1024 * 1024);
     await openSettings();
     expect(await screen.findByText('3.0 MB')).toBeInTheDocument();
 

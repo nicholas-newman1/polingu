@@ -36,6 +36,7 @@ import {
   getSavedAudio,
   rememberAudioChoice,
   removeSavedAudio,
+  type AudioDownload,
   type SavedAudio,
 } from '../lib/offlineAudio';
 import { countOf } from '../lib/utils/countOf';
@@ -96,24 +97,32 @@ function OfflineAudioSection() {
   const isOnline = useIsOnline();
   const urls = useCardAudioUrls();
   const download = useAudioDownload();
-  const [saved, setSaved] = useState<SavedAudio>({ count: 0, bytes: 0 });
-  const [isClearing, setIsClearing] = useState(false);
   const { isRunning, failed, isFull } = download;
+  // What was found on the device, and when: for which clips and after which download. Looking
+  // takes some seconds.
+  const [saved, setSaved] = useState<SavedAudio & { total: number; after: AudioDownload | null }>({
+    count: 0,
+    bytes: 0,
+    total: 0,
+    after: null,
+  });
+  const [isClearing, setIsClearing] = useState(false);
 
-  // Counted again when a download ends, which may have been running before this page opened.
   useEffect(() => {
-    if (isRunning) return;
+    if (download.isRunning) return;
     let cancelled = false;
-    void getSavedAudio(urls).then((next) => {
-      if (!cancelled) setSaved(next);
+    void getSavedAudio(urls).then((found) => {
+      if (!cancelled) setSaved({ ...found, total: urls.length, after: download });
     });
     return () => {
       cancelled = true;
     };
-  }, [urls, isRunning]);
+  }, [urls, download]);
 
-  const count = isRunning ? download.saved : saved.count;
-  const total = isRunning ? download.total : urls.length;
+  const { count, total } = isRunning
+    ? { count: download.saved, total: download.total }
+    : { count: saved.count, total: urls.length };
+  const isCounted = isRunning || (total > 0 && saved.total === total && saved.after === download);
   const percent = total ? Math.floor((count / total) * 100) : 0;
 
   const handleDownload = () => {
@@ -126,7 +135,6 @@ function OfflineAudioSection() {
     try {
       rememberAudioChoice('off');
       await removeSavedAudio();
-      setSaved(await getSavedAudio(urls));
     } finally {
       setIsClearing(false);
     }
@@ -147,8 +155,8 @@ function OfflineAudioSection() {
             <Box>
               <Typography variant="body1">Keep all card audio on this device</Typography>
               <Typography variant="body2" color="text.secondary">
-                So it plays without a connection. Once downloaded, new audio is added by itself,
-                except on mobile data.
+                So it plays without a connection. New audio is added by itself, unless your browser
+                says you&apos;re on mobile data.
               </Typography>
             </Box>
           </SettingInfo>
@@ -156,12 +164,16 @@ function OfflineAudioSection() {
 
         <StatsRow>
           <Chip
-            label={`${count.toLocaleString()} of ${total.toLocaleString()} files on this device`}
+            label={
+              isCounted
+                ? `${count.toLocaleString()} of ${total.toLocaleString()} files on this device`
+                : 'Checking what is on this device...'
+            }
             size="small"
-            color={total > 0 && count === total ? 'success' : 'default'}
+            color={isCounted && count === total ? 'success' : 'default'}
             variant="outlined"
           />
-          {saved.bytes > 0 && !isRunning && (
+          {isCounted && !isRunning && saved.bytes > 0 && (
             <Chip label={formatBytes(saved.bytes)} size="small" variant="outlined" />
           )}
         </StatsRow>
@@ -198,7 +210,7 @@ function OfflineAudioSection() {
             variant="contained"
             startIcon={isRunning ? null : <CloudDownload />}
             onClick={handleDownload}
-            disabled={isRunning || !isOnline || count === total}
+            disabled={!isCounted || isRunning || isClearing || !isOnline || count === total}
           >
             {isRunning ? 'Downloading...' : 'Download All Audio'}
           </Button>
@@ -207,7 +219,7 @@ function OfflineAudioSection() {
             color="error"
             startIcon={<DeleteOutline />}
             onClick={handleClear}
-            disabled={isClearing || (count === 0 && saved.bytes === 0)}
+            disabled={isClearing || count === 0}
           >
             {isClearing ? 'Clearing...' : 'Clear Cache'}
           </Button>

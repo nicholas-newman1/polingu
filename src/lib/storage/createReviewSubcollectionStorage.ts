@@ -3,7 +3,6 @@ import {
   doc,
   setDoc,
   deleteDoc,
-  getDocs,
   getDocsFromServer,
   writeBatch,
   type DocumentData,
@@ -126,24 +125,13 @@ export function createReviewSubcollectionStorage<TCard extends ReviewCardData>(
     const cached = await readCachedCardEntries<TCard>(collectionName);
     if (Object.keys(cached).length > 0) return cached;
 
-    if (!isOnline()) return cached;
-
     try {
       await refreshFromFirestore();
-    } catch {
-      // Nothing cached locally and the server is unreachable, so fall back to
-      // whatever the Firestore SDK has. There is no local data to clobber here.
-      try {
-        const startedAt = Date.now();
-        const snapshot = await overConnection(() =>
-          getDocs(collection(db, 'users', userId, collectionName))
-        );
-        await applySnapshot(snapshot, startedAt);
-      } catch (e) {
-        if (!isConnectionError(e))
-          console.error(`Failed to load ${collectionName} from Firestore:`, e);
-        return cached;
+    } catch (e) {
+      if (!isConnectionError(e)) {
+        console.error(`Failed to load ${collectionName} from Firestore:`, e);
       }
+      return cached;
     }
 
     return readCachedCardEntries<TCard>(collectionName);
@@ -353,7 +341,7 @@ export function createReviewSubcollectionStorage<TCard extends ReviewCardData>(
    * Firestore's 500-write limit.
    */
   async function deleteServerCards(userId: string, ratedUpTo: number): Promise<void> {
-    const snapshot = await getDocs(collection(db, 'users', userId, collectionName));
+    const snapshot = await getDocsFromServer(collection(db, 'users', userId, collectionName));
     const docs = snapshot.docs.filter((d) => lastRatedAt(d.data()) <= ratedUpTo);
     for (let i = 0; i < docs.length; i += 400) {
       const batch = writeBatch(db);

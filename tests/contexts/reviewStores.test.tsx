@@ -222,7 +222,7 @@ describe.each(ALL_FEATURES.map((feature) => [feature.name, feature] as const))(
         const { h, uid, store, settings, f } = setup(feature, withOtherDirection());
         await h.run(() => f.updateSettings(h.data(), PL, f.changedSettings));
         const before = store();
-        remote.fail({ op: 'getDocs', path: userPath(uid, f.collection(PL)) });
+        remote.fail({ op: 'getDocsFromServer', path: userPath(uid, f.collection(PL)) });
 
         await h.run(() => f.clear(h.data(), PL));
 

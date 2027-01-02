@@ -9,7 +9,7 @@ export const isHostCheck = (input: unknown, init?: RequestInit) =>
   input === '/index.html' && init?.method === 'HEAD';
 
 export async function answerHostCheck(): Promise<Response> {
-  if (!navigator.onLine || !host.answers) throw new TypeError('Failed to fetch');
+  if (!navigator.onLine || !host.answers) throw new DOMException('No answer', 'TimeoutError');
   return new Response(null, { status: 200 });
 }
 

@@ -1,5 +1,6 @@
 import type { ReviewSubcollectionSync } from './createReviewSubcollectionStorage';
 import { getCurrentUserId } from '../cachedAuth';
+import { isConnectionError } from '../connection';
 import { ALL_REVIEW_CARD_STORAGES } from './reviewDeckStorage';
 
 /**
@@ -21,7 +22,7 @@ async function forEachStorage(
         await run(storage);
         return true;
       } catch (e) {
-        console.error(`${label} failed for a review collection:`, e);
+        if (!isConnectionError(e)) console.error(`${label} failed for a review collection:`, e);
         return false;
       }
     })

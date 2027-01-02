@@ -97,9 +97,15 @@ function lateAnswer() {
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const queryButton = (name: string | RegExp) => screen.queryByRole('button', { name });
 const scene = () => button(/^At a café/);
-/** What the controls say is going on. (AppTree's own markers are <output> elements.) */
+/**
+ * What the controls say is going on. They follow the header, which has a status of its own.
+ * (AppTree's own markers are <output> elements.)
+ */
 const status = () =>
-  screen.getAllByRole('status').find(({ tagName }) => tagName !== 'OUTPUT')?.textContent;
+  screen
+    .getAllByRole('status')
+    .filter(({ tagName }) => tagName !== 'OUTPUT')
+    .at(-1)?.textContent;
 
 /** The lines on screen, as a screen reader finds them. */
 const conversation = () => within(screen.getByRole('log', { name: 'Conversation' }));

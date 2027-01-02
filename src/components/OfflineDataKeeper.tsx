@@ -29,7 +29,7 @@ export function OfflineDataKeeper() {
   useEffect(() => {
     if (!isOnline || loading || urls.length === 0) return;
     const timer = setTimeout(() => {
-      if (shouldKeepAudio(isSignedIn)) void downloadAudio(urls);
+      if (shouldKeepAudio(isSignedIn)) void downloadAudio(urls, { automatic: true });
     }, AUDIO_DELAY_MS);
     return () => clearTimeout(timer);
   }, [isSignedIn, isOnline, loading, urls]);

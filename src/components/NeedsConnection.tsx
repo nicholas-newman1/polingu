@@ -14,7 +14,12 @@ export function NeedsConnection({ children, sx }: NeedsConnectionProps) {
   const isOnline = useIsOnline();
   return (
     <Tooltip title={isOnline ? '' : 'Needs a connection'} arrow enterTouchDelay={0}>
-      <Box component="span" sx={[{ display: 'inline-flex' }, ...(Array.isArray(sx) ? sx : [sx])]}>
+      <Box
+        component="span"
+        // A disabled button can't be reached by keyboard, so the reason is on what surrounds it.
+        tabIndex={isOnline ? undefined : 0}
+        sx={[{ display: 'inline-flex' }, ...(Array.isArray(sx) ? sx : [sx])]}
+      >
         {isOnline ? children : cloneElement(children, { disabled: true })}
       </Box>
     </Tooltip>

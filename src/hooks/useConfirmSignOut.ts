@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { useConfirm } from './useConfirm';
+import { useSnackbar } from '../contexts/SnackbarContext';
 import { isOnline } from '../lib/connection';
 import { syncPendingChanges } from '../lib/offlineDb/syncPending';
 import { countPendingChanges } from '../lib/offlineDb/userDataWrapper';
@@ -13,9 +14,11 @@ import { countOf } from '../lib/utils/countOf';
  */
 export function useConfirmSignOut() {
   const { confirm, confirmDialog } = useConfirm();
+  const { showSnackbar } = useSnackbar();
 
   const confirmSignOut = useCallback(async (): Promise<boolean> => {
-    if (isOnline()) {
+    if (isOnline() && (await countPendingChanges()) > 0) {
+      showSnackbar('Saving your changes before signing out...', 'info');
       await syncPendingChanges().catch((e) => {
         console.error('Failed to send changes before signing out:', e);
       });
@@ -36,7 +39,7 @@ export function useConfirmSignOut() {
       confirmLabel: 'Sign out',
       cancelLabel: 'Stay signed in',
     });
-  }, [confirm]);
+  }, [confirm, showSnackbar]);
 
   return { confirmSignOut, confirmDialog };
 }

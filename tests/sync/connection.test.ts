@@ -49,13 +49,28 @@ describe('whether there is a connection', () => {
     network.goDead();
     expect(await checkConnection()).toBe(false);
     expect(isOnline()).toBe(false);
-    await vi.advanceTimersByTimeAsync(5_000);
+    await vi.advanceTimersByTimeAsync(2_000);
     expect(isOnline()).toBe(false);
 
     host.answers = true;
-    await vi.advanceTimersByTimeAsync(10_000);
+    await vi.advanceTimersByTimeAsync(5_000);
     expect(isOnline()).toBe(true);
     expect(heard).toEqual([false, false, true]);
+  });
+
+  test('one request that fails at once is not taken for a lost connection', async () => {
+    fakeWaiting();
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+        .mockResolvedValue(new Response())
+    );
+    const checking = checkConnection();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(await checking).toBe(true);
+    expect(isOnline()).toBe(true);
   });
 
   test('coming back to the browser counts only once the host answers', async () => {
@@ -117,8 +132,9 @@ describe('a request over the connection', () => {
   test('for a change already kept here fails only if the server refuses it', async () => {
     const refusal = Object.assign(new Error('No'), { code: 'permission-denied' });
     await expect(sendOrLeaveQueued(() => Promise.reject(refusal))).rejects.toBe(refusal);
+    await expect(sendOrLeaveQueued(() => Promise.resolve())).resolves.toBe(true);
     network.goOffline();
-    await expect(sendOrLeaveQueued(() => Promise.reject(refusal))).resolves.toBeUndefined();
+    await expect(sendOrLeaveQueued(() => Promise.reject(refusal))).resolves.toBe(false);
   });
 });
 

@@ -41,6 +41,8 @@ interface MediaState {
   playbackRate: number;
   defaultPlaybackRate: number;
   ended: boolean;
+  /** Why the source couldn't be loaded. Playing doesn't try again; loading does. */
+  error: object | null;
   /** Calls to load(); setting `src` runs the load algorithm without counting here. */
   loads: number;
   generation: number;
@@ -60,6 +62,7 @@ function stateOf(el: HTMLMediaElement): MediaState {
       playbackRate: 1,
       defaultPlaybackRate: 1,
       ended: false,
+      error: null,
       loads: 0,
       generation: 0,
     };
@@ -92,6 +95,7 @@ function runLoadAlgorithm(el: HTMLMediaElement) {
   s.generation++;
   s.paused = true;
   s.ended = false;
+  s.error = null;
   s.currentTime = 0;
   s.duration = NaN;
   s.readyState = 0;
@@ -101,8 +105,12 @@ function runLoadAlgorithm(el: HTMLMediaElement) {
   if (src && media.autoLoad && !media.unanswered.has(src)) {
     queueMicrotask(() => {
       if (s.generation !== generation) return;
-      if (media.failing.has(src)) fire(el, 'error');
-      else media.arrive(el);
+      if (!media.failing.has(src)) {
+        media.arrive(el);
+        return;
+      }
+      s.error = {};
+      fire(el, 'error');
     });
   }
 }
@@ -120,6 +128,7 @@ const PATCHED = [
   'playbackRate',
   'defaultPlaybackRate',
   'ended',
+  'error',
 ] as const;
 
 const originals = new Map<string, PropertyDescriptor | undefined>();
@@ -149,7 +158,7 @@ function install() {
         }
         const src = this.getAttribute('src') ?? '';
         if (media.unanswered.has(src)) return new Promise(() => {});
-        if (media.failing.has(src)) {
+        if (s.error || media.failing.has(src)) {
           return Promise.reject(new DOMException('No supported source', 'NotSupportedError'));
         }
         return Promise.resolve();
@@ -202,6 +211,12 @@ function install() {
       configurable: true,
       get(this: HTMLMediaElement) {
         return stateOf(this).ended;
+      },
+    },
+    error: {
+      configurable: true,
+      get(this: HTMLMediaElement) {
+        return stateOf(this).error;
       },
     },
     duration: {

@@ -82,6 +82,11 @@ async function cacheEditedItem<T extends CustomItemBase>(
   return record;
 }
 
+/** The connection went before an edit cached as sent could be: the next one must send all of it. */
+async function markUnsent(key: string): Promise<void> {
+  await userDb.customCards.where('compoundKey').equals(key).modify({ sent: false });
+}
+
 async function markCachePendingDelete(
   collectionName: CustomCardCollection,
   cardId: string
@@ -221,10 +226,11 @@ export function createCustomCollectionStorage<T extends CustomItemBase>(
 
     try {
       const ref = doc(db, 'users', userId, collectionName, item.id);
-      await sendOrLeaveQueued(async () => {
+      const sent = await sendOrLeaveQueued(async () => {
         await setDoc(ref, cleaned as object);
         await markSyncedIfUnchanged(userDb.customCards, record.compoundKey, record);
       });
+      if (!sent) await markUnsent(record.compoundKey);
     } catch (e) {
       console.error(`Failed to add ${collectionName}/${item.id}:`, e);
       await restoreIfUnchanged(record, previous);
@@ -247,7 +253,7 @@ export function createCustomCollectionStorage<T extends CustomItemBase>(
     const item = record.data as Record<string, unknown>;
     try {
       const ref = doc(db, 'users', userId, collectionName, id);
-      await sendOrLeaveQueued(async () => {
+      const sent = await sendOrLeaveQueued(async () => {
         if (previous.pendingSync && !previous.sent) {
           // The server still lacks changes made offline, or the item itself, so all of it goes.
           await setDoc(ref, item);
@@ -258,6 +264,7 @@ export function createCustomCollectionStorage<T extends CustomItemBase>(
         }
         await markSyncedIfUnchanged(userDb.customCards, record.compoundKey, record);
       });
+      if (!sent) await markUnsent(record.compoundKey);
     } catch (e) {
       console.error(`Failed to update ${collectionName}/${id}:`, e);
       await restoreIfUnchanged(record, previous);

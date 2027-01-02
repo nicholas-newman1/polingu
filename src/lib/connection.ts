@@ -9,7 +9,9 @@
 const CHECK_URL = '/index.html';
 const CHECK_TIMEOUT_MS = 6_000;
 /** How long after each failed check to try again; the last one repeats. */
-const RECHECK_DELAYS_MS = [5_000, 10_000, 20_000, 30_000];
+const RECHECK_DELAYS_MS = [2_000, 5_000, 10_000, 20_000, 30_000];
+/** How long to wait before asking a second time, when the first request was refused outright. */
+const RETRY_DELAY_MS = 1_000;
 /** A request still unanswered after this long is reason to check, and again each time it passes. */
 const SLOW_REQUEST_MS = 4_000;
 
@@ -35,8 +37,11 @@ function setReachable(next: boolean) {
   for (const listener of [...listeners]) listener();
 }
 
-/** Any answer will do, even an error page: over HTTPS only the real host can give one. */
-async function hostAnswers(): Promise<boolean> {
+/**
+ * Any answer will do, even an error page: over HTTPS only the real host can give one. A request
+ * can fail at once on a working connection, as when a phone wakes up, so `retry` tries again.
+ */
+async function hostAnswers(retry: boolean): Promise<boolean> {
   try {
     await fetch(CHECK_URL, {
       method: 'HEAD',
@@ -44,14 +49,16 @@ async function hostAnswers(): Promise<boolean> {
       signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
     });
     return true;
-  } catch {
-    return false;
+  } catch (error) {
+    if (!retry || (error as Error).name === 'TimeoutError') return false;
+    await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+    return hostAnswers(false);
   }
 }
 
 async function check(): Promise<boolean> {
   clearTimeout(recheckTimer);
-  const answered = await hostAnswers();
+  const answered = await hostAnswers(reachable);
   if (answered) {
     failedChecks = 0;
   } else if (navigator.onLine) {
@@ -138,11 +145,17 @@ export function isConnectionError(error: unknown): boolean {
 /**
  * Sends a change this device has already kept. Without a connection it resolves all the same:
  * the change stays queued here for the next sync. It rejects only if the server refuses it.
+ * Resolves to whether `send` was called, so that Firestore has the change and may yet send it.
  */
-export async function sendOrLeaveQueued(send: () => Promise<void>): Promise<void> {
+export async function sendOrLeaveQueued(send: () => Promise<void>): Promise<boolean> {
+  let called = false;
   try {
-    await overConnection(send);
+    await overConnection(() => {
+      called = true;
+      return send();
+    });
   } catch (error) {
     if (!isConnectionError(error)) throw error;
   }
+  return called;
 }

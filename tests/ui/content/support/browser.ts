@@ -135,10 +135,12 @@ export const audioCaches = {
 function cacheFor(name: string) {
   if (!audioCaches.stores.has(name)) audioCaches.stores.set(name, new Set());
   const urls = audioCaches.stores.get(name)!;
-  const fileAt = (url: string) => new Response(new Uint8Array(audioCaches.fileBytes.get(url) ?? 0));
+  const fileAt = (url: string) =>
+    new Response(null, {
+      headers: { 'content-length': String(audioCaches.fileBytes.get(url) ?? 0) },
+    });
   return {
     match: async (url: string) => (urls.has(url) ? fileAt(url) : undefined),
-    matchAll: async () => [...urls].map(fileAt),
     delete: async (url: string) => urls.delete(url),
     add: async (url: string) => {
       if (audioCaches.failing.has(url)) throw new Error(`Failed to fetch ${url}`);

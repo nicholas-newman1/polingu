@@ -742,6 +742,24 @@ describe('without a connection', () => {
     expect(playing()).toBe('sentence:x3');
   });
 
+  test('plays again once connected, after ending without having played anything', async () => {
+    saveClips();
+    await openHub({ ordering: 'recently-added' });
+    await goOffline();
+    await startListening();
+    expect(listening().isActive).toBe(false);
+
+    media.failing.clear();
+    host.answers = true;
+    await act(async () => void (await checkConnection()));
+    goTo('/listen');
+    await settle();
+    const loadsBefore = media.state(listeningElement()).loads;
+    await startListening();
+    expect(nowPlaying()).toBe(clip('x4'));
+    expect(media.state(listeningElement()).loads).toBe(loadsBefore + 1);
+  });
+
   test('does not move on by itself after a pause', async () => {
     saveClips('x3');
     media.unanswered.add(clip('x4'));

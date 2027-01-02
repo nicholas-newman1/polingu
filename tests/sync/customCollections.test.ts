@@ -364,6 +364,19 @@ describe('changes made offline', () => {
     expect(await syncPendingCustomCards()).toBe(0);
   });
 
+  test('an edit the connection was lost on goes up with the next one', async () => {
+    signIn(UID);
+    await customVocabularyStorage.add(word('w1', 'kot', { english: 'cat' }));
+
+    const edit = customVocabularyStorage.update('w1', { english: 'tomcat' });
+    network.goOffline(); // After the edit began, before it was sent.
+    await edit;
+    network.goOnline();
+    await customVocabularyStorage.update('w1', { notes: 'Meows' });
+
+    expect(remote.get(`${vocabPath}/w1`)).toMatchObject({ english: 'tomcat', notes: 'Meows' });
+  });
+
   test('an item added offline can be edited online before the sync', async () => {
     signIn(UID);
     network.goOffline();
