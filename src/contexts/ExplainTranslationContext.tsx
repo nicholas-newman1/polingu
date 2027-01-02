@@ -13,6 +13,7 @@ import { explainTranslation, ExplainLimitError, type Explanation } from '../lib/
 import { explanationKey } from '../lib/explainText';
 import { getSavedExplanation } from '../lib/savedExplanations';
 import { TranslationNoticeError } from '../lib/translate';
+import { describeFailure } from '../lib/connection';
 
 export interface ExplainTarget {
   /** The Polish word or phrase, as tapped or selected. */
@@ -48,9 +49,7 @@ function describeError(error: unknown): ExplanationState {
   }
   return {
     status: 'error',
-    message: navigator.onLine
-      ? "Couldn't load the explanation."
-      : "You're offline. Connect to see more about this.",
+    message: describeFailure(error, "Couldn't load the explanation."),
     canRetry: true,
   };
 }

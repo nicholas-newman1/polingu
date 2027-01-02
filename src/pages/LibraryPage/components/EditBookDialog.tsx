@@ -11,6 +11,8 @@ import {
 import { updateBook } from '../../../lib/reader';
 import { useSnackbar } from '../../../contexts/SnackbarContext';
 import { useSyncProps } from '../../../hooks/useSyncProps';
+import { describeFailure } from '../../../lib/connection';
+import { NeedsConnection } from '../../../components/NeedsConnection';
 import type { Book, BookColor } from '../../../types/reader';
 import { BOOK_COLORS } from '../../../types/reader';
 import { BookTitleAuthorFields } from './BookTitleAuthorFields';
@@ -53,7 +55,10 @@ export function EditBookDialog({ book, onClose }: EditBookDialogProps) {
       onClose();
     } catch (error) {
       console.error('Update failed:', error);
-      showSnackbar('Failed to save the changes. Please try again.', 'error');
+      showSnackbar(
+        describeFailure(error, 'Failed to save the changes. Please try again.'),
+        'error'
+      );
     } finally {
       setSaving(false);
     }
@@ -101,9 +106,11 @@ export function EditBookDialog({ book, onClose }: EditBookDialogProps) {
         <Button onClick={handleClose} disabled={saving}>
           Cancel
         </Button>
-        <Button onClick={handleSave} disabled={saving || !title.trim()}>
-          {saving ? 'Saving...' : 'Save'}
-        </Button>
+        <NeedsConnection>
+          <Button onClick={handleSave} disabled={saving || !title.trim()}>
+            {saving ? 'Saving...' : 'Save'}
+          </Button>
+        </NeedsConnection>
       </DialogActions>
     </Dialog>
   );

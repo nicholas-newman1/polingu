@@ -14,6 +14,7 @@ interface FeatureCardProps {
   children?: ReactNode;
   onClick?: () => void;
   align?: CardAlignment;
+  disabled?: boolean;
 }
 
 const CardBase = styled(ButtonBase)<{ $color: string; $align: CardAlignment }>(
@@ -47,6 +48,7 @@ const CardBase = styled(ButtonBase)<{ $color: string; $align: CardAlignment }>(
     '&:active': {
       transform: 'translateY(-2px)',
     },
+    '&.Mui-disabled': { opacity: 0.5 },
   })
 );
 
@@ -88,9 +90,10 @@ export function FeatureCard({
   children,
   onClick,
   align = 'left',
+  disabled,
 }: FeatureCardProps) {
   return (
-    <CardBase $color={color} $align={align} onClick={onClick}>
+    <CardBase $color={color} $align={align} onClick={onClick} disabled={disabled}>
       {badge && <BadgeWrapper>{badge}</BadgeWrapper>}
       <IconWrapper $color={color}>{icon}</IconWrapper>
       <CardTitle variant="h6">{title}</CardTitle>

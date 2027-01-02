@@ -1,4 +1,5 @@
-import { getFunctions, httpsCallable } from 'firebase/functions';
+import { getFunctions } from 'firebase/functions';
+import { callable } from './callable';
 import { app } from './firebase';
 import type { ExampleSentence } from '../types/vocabulary';
 
@@ -22,7 +23,7 @@ export interface GenerateExampleResponse {
   examples: GeneratedExample[];
 }
 
-const generateExampleFn = httpsCallable<GenerateExampleRequest, GenerateExampleResponse>(
+const generateExampleFn = callable<GenerateExampleRequest, GenerateExampleResponse>(
   functions,
   'generateExample'
 );

@@ -8,11 +8,19 @@ import { BookCard, BookCover, MenuButton } from './bookCardStyles';
 interface ReadyBookCardProps {
   book: Book;
   progressPercent: number;
+  /** There is no connection, and the book isn't on this device. */
+  disabled: boolean;
   onOpen: () => void;
   onMenuClick: (anchorEl: HTMLElement) => void;
 }
 
-export function ReadyBookCard({ book, progressPercent, onOpen, onMenuClick }: ReadyBookCardProps) {
+export function ReadyBookCard({
+  book,
+  progressPercent,
+  disabled,
+  onOpen,
+  onMenuClick,
+}: ReadyBookCardProps) {
   return (
     <BookCard>
       <MenuButton
@@ -24,7 +32,7 @@ export function ReadyBookCard({ book, progressPercent, onOpen, onMenuClick }: Re
       >
         <MoreVertIcon fontSize="small" />
       </MenuButton>
-      <CardActionArea onClick={onOpen}>
+      <CardActionArea onClick={onOpen} disabled={disabled} sx={{ opacity: disabled ? 0.5 : 1 }}>
         <BookCover
           $colorMain={book.color ? BOOK_COLORS[book.color].main : undefined}
           $colorLight={book.color ? BOOK_COLORS[book.color].light : undefined}
@@ -54,16 +62,22 @@ export function ReadyBookCard({ book, progressPercent, onOpen, onMenuClick }: Re
               {book.wordCount.toLocaleString()} words
             </Typography>
           )}
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.5 }}>
-            <LinearProgress
-              variant="determinate"
-              value={progressPercent}
-              sx={{ flex: 1, height: 4, borderRadius: 2 }}
-            />
-            <Typography variant="caption" color="text.secondary" sx={{ minWidth: 32 }}>
-              {progressPercent}%
+          {disabled ? (
+            <Typography variant="caption" component="div" sx={{ mt: 0.5 }}>
+              Needs a connection
             </Typography>
-          </Box>
+          ) : (
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.5 }}>
+              <LinearProgress
+                variant="determinate"
+                value={progressPercent}
+                sx={{ flex: 1, height: 4, borderRadius: 2 }}
+              />
+              <Typography variant="caption" color="text.secondary" sx={{ minWidth: 32 }}>
+                {progressPercent}%
+              </Typography>
+            </Box>
+          )}
         </CardContent>
       </CardActionArea>
     </BookCard>

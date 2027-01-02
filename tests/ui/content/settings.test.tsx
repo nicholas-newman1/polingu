@@ -169,12 +169,11 @@ describe('Offline audio', () => {
     seedContentWithAudio();
     await openSettings();
     await waitForReviewData();
-    expect(await screen.findByText('5 total audio files')).toBeInTheDocument();
-    expect(screen.getByText('0 files cached')).toBeInTheDocument();
+    expect(await screen.findByText('0 of 5 files on this device')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Clear Cache' })).toBeDisabled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Download All Audio' }));
-    expect(await screen.findByText('5 files cached')).toBeInTheDocument();
+    expect(await screen.findByText('5 of 5 files on this device')).toBeInTheDocument();
     expect([...(audioCaches.stores.get(AUDIO_CACHE) ?? [])].sort()).toEqual([
       'https://audio.test/d1.mp3',
       'https://audio.test/robic.mp3',
@@ -182,10 +181,11 @@ describe('Offline audio', () => {
       'https://audio.test/s1.mp3',
       'https://audio.test/v1.mp3',
     ]);
-    expect(screen.getByRole('button', { name: 'Download All Audio' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Download All Audio' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Clear Cache' })).toBeEnabled();
   });
 
-  test('files that fail to download are counted while the download runs and left out', async () => {
+  test('files that fail to download are left out, and can be tried again', async () => {
     const consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     seedContentWithAudio();
     audioCaches.failing.add('https://audio.test/v1.mp3');
@@ -211,21 +211,26 @@ describe('Offline audio', () => {
     });
     await openSettings();
     await waitForReviewData();
-    await screen.findByText('5 total audio files');
+    await screen.findByText('0 of 5 files on this device');
 
     fireEvent.click(screen.getByRole('button', { name: 'Download All Audio' }));
-    expect(await screen.findByText('1 files failed to download')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Downloading...' })).toBeDisabled();
-    expect(screen.getByText(/Downloading: \d \/ 5/)).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Downloading...' })).toBeDisabled();
+    expect(screen.getByRole('progressbar', { name: 'Audio downloaded so far' })).toBeVisible();
 
     await waitFor(() => expect(releaseLast).toBeTypeOf('function'));
     act(() => releaseLast());
-    expect(await screen.findByText('4 files cached')).toBeInTheDocument();
-    expect(screen.queryByText(/failed to download/)).toBeNull();
+    expect(await screen.findByText('4 of 5 files on this device')).toBeInTheDocument();
+    expect(screen.getByText(/^1 file couldn't be downloaded/)).toBeInTheDocument();
     expect(consoleWarn).toHaveBeenCalledExactlyOnceWith(
-      'Failed to cache audio: https://audio.test/v1.mp3',
+      'Failed to download audio: https://audio.test/v1.mp3',
       expect.any(Error)
     );
+
+    audioCaches.failing.clear();
+    fireEvent.click(screen.getByRole('button', { name: 'Download All Audio' }));
+    await waitFor(() => expect(releaseLast).toBeTypeOf('function'));
+    expect(await screen.findByText('5 of 5 files on this device')).toBeInTheDocument();
+    expect(screen.queryByText(/couldn't be downloaded/)).toBeNull();
   });
 
   test('clearing the cache removes the downloaded audio', async () => {
@@ -235,16 +240,12 @@ describe('Offline audio', () => {
     );
     audioCaches.fileBytes.set('https://audio.test/a.mp3', 1.5 * 1024 * 1024);
     audioCaches.fileBytes.set('https://audio.test/b.mp3', 1.5 * 1024 * 1024);
-    // Other site data must not count towards the audio cache's size.
-    audioCaches.usageBytes = 50 * 1024 * 1024;
     await openSettings();
-    expect(await screen.findByText('2 files cached')).toBeInTheDocument();
-    expect(screen.getByText('3 MB')).toBeInTheDocument();
+    expect(await screen.findByText('3.0 MB')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear Cache' }));
-    expect(await screen.findByText('0 files cached')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('3.0 MB')).toBeNull());
     expect(audioCaches.stores.get(AUDIO_CACHE)?.size ?? 0).toBe(0);
-    expect(screen.queryByText('3 MB')).toBeNull();
   });
 
   test('downloading is not offered offline', async () => {

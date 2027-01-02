@@ -11,6 +11,7 @@ import {
 import UploadFileIcon from '@mui/icons-material/UploadFile';
 import { uploadBook, uploadText } from '../../../lib/reader';
 import type { UploadProgress } from '../../../lib/media/storageFiles';
+import { NeedsConnection } from '../../../components/NeedsConnection';
 import { BookTitleAuthorFields } from './BookTitleAuthorFields';
 
 interface AddBookDialogProps {
@@ -126,23 +127,28 @@ export function AddBookDialog({
               placeholder="Paste your Polish text here..."
               required
             />
-            <Button
-              variant="outlined"
-              startIcon={<UploadFileIcon />}
-              onClick={() => fileInputRef.current?.click()}
-              disabled={submitting}
-            >
-              Upload PDF instead
-            </Button>
+            <NeedsConnection>
+              <Button
+                fullWidth
+                variant="outlined"
+                startIcon={<UploadFileIcon />}
+                onClick={() => fileInputRef.current?.click()}
+                disabled={submitting}
+              >
+                Upload PDF instead
+              </Button>
+            </NeedsConnection>
           </Box>
         </DialogContent>
         <DialogActions>
           <Button onClick={handleClose} disabled={submitting}>
             Cancel
           </Button>
-          <Button onClick={handlePasteText} disabled={submitting || !content.trim()}>
-            {submitting ? 'Adding...' : 'Add Text'}
-          </Button>
+          <NeedsConnection>
+            <Button onClick={handlePasteText} disabled={submitting || !content.trim()}>
+              {submitting ? 'Adding...' : 'Add Text'}
+            </Button>
+          </NeedsConnection>
         </DialogActions>
       </Dialog>
 

@@ -8,7 +8,7 @@ export {
   updateUserAudio,
   createUserAudio,
 } from './audioItems';
-export { getCachedAudioBlob, cacheAudioBlob } from './audioCache';
+export { getCachedAudioBlob, getSavedTrackIds, cacheAudioBlob } from './audioCache';
 export { getAudioQueue, saveAudioQueue, updateQueueSavedTime } from './audioQueue';
 export {
   getCachedSystemAudioItems,

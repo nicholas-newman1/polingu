@@ -1,4 +1,5 @@
-import { getFunctions, httpsCallable } from 'firebase/functions';
+import { getFunctions } from 'firebase/functions';
+import { callable } from './callable';
 import { app } from './firebase';
 import type { CEFRLevel } from '../types/sentences';
 
@@ -15,7 +16,7 @@ export interface ProcessSentenceResponse {
   level: CEFRLevel;
 }
 
-const processSentenceFn = httpsCallable<ProcessSentenceRequest, ProcessSentenceResponse>(
+const processSentenceFn = callable<ProcessSentenceRequest, ProcessSentenceResponse>(
   functions,
   'processSentence'
 );

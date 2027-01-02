@@ -1,4 +1,5 @@
-import { getFunctions, httpsCallable } from 'firebase/functions';
+import { getFunctions } from 'firebase/functions';
+import { callable } from './callable';
 import { app } from './firebase';
 import type { VerbForms } from './utils/aspectPairs';
 
@@ -23,7 +24,7 @@ export interface SuggestAspectPairResponse {
   forms: VerbForms;
 }
 
-const suggestAspectPairFn = httpsCallable<SuggestAspectPairRequest, SuggestAspectPairResponse>(
+const suggestAspectPairFn = callable<SuggestAspectPairRequest, SuggestAspectPairResponse>(
   functions,
   'suggestAspectPair'
 );

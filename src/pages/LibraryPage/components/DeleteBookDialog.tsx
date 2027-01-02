@@ -9,6 +9,8 @@ import {
 } from '@mui/material';
 import { deleteBook } from '../../../lib/reader';
 import { useSnackbar } from '../../../contexts/SnackbarContext';
+import { describeFailure } from '../../../lib/connection';
+import { NeedsConnection } from '../../../components/NeedsConnection';
 import type { Book } from '../../../types/reader';
 
 interface DeleteBookDialogProps {
@@ -36,7 +38,7 @@ export function DeleteBookDialog({ book, onClose, onComplete }: DeleteBookDialog
       onClose();
     } catch (error) {
       console.error('Delete failed:', error);
-      showSnackbar('Failed to delete the book. Please try again.', 'error');
+      showSnackbar(describeFailure(error, 'Failed to delete the book. Please try again.'), 'error');
     } finally {
       setDeleting(false);
     }
@@ -55,9 +57,11 @@ export function DeleteBookDialog({ book, onClose, onComplete }: DeleteBookDialog
         <Button onClick={handleClose} disabled={deleting}>
           Cancel
         </Button>
-        <Button onClick={handleDelete} color="error" disabled={deleting}>
-          {deleting ? 'Deleting...' : 'Delete'}
-        </Button>
+        <NeedsConnection>
+          <Button onClick={handleDelete} color="error" disabled={deleting}>
+            {deleting ? 'Deleting...' : 'Delete'}
+          </Button>
+        </NeedsConnection>
       </DialogActions>
     </Dialog>
   );

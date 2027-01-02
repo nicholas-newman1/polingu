@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Box, Button, CircularProgress, DialogTitle, TextField } from '@mui/material';
 import { KeyboardAwareModalDialog } from '../../components/KeyboardAwareModalDialog';
+import { NeedsConnection } from '../../components/NeedsConnection';
 import { ModalActions, ModalContent, ModalHeader } from '../../components/modalStyles';
 import { useConversation } from '../../contexts/ConversationContext';
 import { MAX_PHRASE_LENGTH, toConversationError } from '../../lib/conversation';
@@ -70,14 +71,16 @@ export function PhraseDialog({ open, onClose }: PhraseDialogProps) {
           <Button color="inherit" onClick={close}>
             Cancel
           </Button>
-          <Button
-            type="submit"
-            variant="contained"
-            disabled={loading || !english.trim()}
-            startIcon={loading && <CircularProgress size={16} color="inherit" />}
-          >
-            Show me
-          </Button>
+          <NeedsConnection>
+            <Button
+              type="submit"
+              variant="contained"
+              disabled={loading || !english.trim()}
+              startIcon={loading && <CircularProgress size={16} color="inherit" />}
+            >
+              Show me
+            </Button>
+          </NeedsConnection>
         </ModalActions>
       </Box>
     </KeyboardAwareModalDialog>

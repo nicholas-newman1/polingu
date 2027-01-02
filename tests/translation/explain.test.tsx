@@ -195,6 +195,7 @@ describe('the button', () => {
     ).toBeDisabled();
 
     goOffline(false);
+    await settle();
     fireEvent.click(moreButton()!);
     await settle();
     fireEvent.click(within(sheet()).getByRole('button', { name: 'close' }));

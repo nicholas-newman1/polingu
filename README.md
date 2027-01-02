@@ -41,7 +41,7 @@ Vocabulary, sentences, and conjugation each support two practice directions, wit
 - **Card audio** — Most built-in cards include Polish text-to-speech, with optional auto-play and an "audio-only" mode that hides the Polish text
 - **Audio Library** — Upload your own audio files or generate audio from pasted text; tracks are transcribed automatically into timestamped segments
 - **Audio Player** — Karaoke-style player that highlights the transcript at the segment and word level as it plays, with adjustable speed, track navigation, and font size
-- **Offline audio** — Download all card audio for offline study
+- **Offline audio** — All card audio is kept on the device for offline study, downloaded in the background except on mobile data
 
 ### Passive Listening
 
@@ -114,7 +114,9 @@ Polingu is an installable Progressive Web App:
 
 - Install to your home screen and use it like a native app
 - Built-in content is cached in IndexedDB (via Dexie) for offline access
-- A service worker precaches the app shell and caches audio for offline playback
+- A service worker precaches the app shell and plays audio kept on the device
+- A connection that carries nothing (a VPN without signal, a Wi-Fi sign-in page) counts as offline too, as the app checks that its own host answers
+- While offline a small cloud shows in the header, and anything that needs a connection is greyed out
 - User data is written locally first and synced to Firestore when online
 
 ### Admin Tooling

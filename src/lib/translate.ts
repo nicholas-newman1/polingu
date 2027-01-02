@@ -1,4 +1,6 @@
-import { getFunctions, httpsCallable } from 'firebase/functions';
+import { getFunctions } from 'firebase/functions';
+import { callable } from './callable';
+import { OfflineError } from './connection';
 import { app } from './firebase';
 
 const functions = getFunctions(app);
@@ -83,6 +85,8 @@ export function handleTooltipTranslationError(err: unknown, handlers: TooltipErr
     handlers.showSnackbar(err.message, 'warning');
   } else if (err instanceof RateLimitDailyError) {
     handlers.onDailyLimit(err.resetTime);
+  } else if (err instanceof OfflineError) {
+    handlers.setError("You're offline");
   } else {
     handlers.setError('Translation failed');
     handlers.showSnackbar('Translation failed. Please try again.', 'error');
@@ -129,7 +133,7 @@ export function fitContext(context: string | undefined, text: string): string | 
   return context.slice(start, start + MAX_CONTEXT_LENGTH);
 }
 
-const translateFn = httpsCallable<TranslateRequest, TranslationResult>(functions, 'translate');
+const translateFn = callable<TranslateRequest, TranslationResult>(functions, 'translate');
 
 export async function translate(
   text: string,

@@ -13,17 +13,20 @@ import type { Sentence } from '../../types/sentences';
 import type { Verb } from '../../types/conjugation';
 import { getCurrentUserId } from '../../lib/cachedAuth';
 import { useAuthContext } from '../AuthContext';
+import {
+  isConnectionError,
+  isOnline,
+  overConnection,
+  subscribeToConnection,
+} from '../../lib/connection';
 import { loadContentData, syncContentFromFirestore } from '../../lib/offlineDb/contentSync';
+import { syncPendingChanges } from '../../lib/offlineDb/syncPending';
 import {
   refreshAllUserDataFromFirestore,
-  syncAllPendingToFirestore,
   cleanupLegacyReviewUserDataRows,
 } from '../../lib/offlineDb/userDataWrapper';
 import { loadSentenceTags, refreshSentenceTagsFromFirestore } from '../../lib/storage/sentenceTags';
-import {
-  refreshAllReviewCardsFromFirestore,
-  syncAllPendingReviewCards,
-} from '../../lib/storage/reviewStorageRegistry';
+import { refreshAllReviewCardsFromFirestore } from '../../lib/storage/reviewStorageRegistry';
 import {
   aspectPairsStorage,
   conjugationStorage,
@@ -58,6 +61,18 @@ export {
   AspectPairsContext,
   ReviewDataLoadingContext,
 };
+
+/** How often changes that couldn't be sent are tried again while there is a connection. */
+const RETRY_PENDING_MS = 60_000;
+
+/** A failure leaves the changes queued here, so it only matters to someone debugging. */
+async function trySyncPendingChanges(): Promise<void> {
+  try {
+    await syncPendingChanges();
+  } catch (e) {
+    if (!isConnectionError(e)) console.error('Failed to send pending changes:', e);
+  }
+}
 
 export interface ReviewDataProviderProps {
   children: ReactNode;
@@ -161,26 +176,28 @@ export function ReviewDataProvider({ children }: ReviewDataProviderProps) {
   const syncInFlightRef = useRef(false);
   const freshDataAppliedRef = useRef(false);
   const performBackgroundSync = useCallback(async () => {
-    if (!navigator.onLine || !getCurrentUserId()) return;
+    if (!isOnline() || !getCurrentUserId()) return;
     if (syncInFlightRef.current) return;
     syncInFlightRef.current = true;
     const syncUid = getCurrentUserId();
     const readAt = latestLocalChange();
     try {
-      await Promise.all([syncAllPendingToFirestore(), syncAllPendingReviewCards()]);
-      await Promise.all([
-        refreshAllUserDataFromFirestore(),
-        refreshAllReviewCardsFromFirestore(),
-        syncContentFromFirestore(),
-        refreshSentenceTagsFromFirestore(),
-      ]);
+      await trySyncPendingChanges();
+      await overConnection(() =>
+        Promise.all([
+          refreshAllUserDataFromFirestore(),
+          refreshAllReviewCardsFromFirestore(),
+          syncContentFromFirestore(),
+          refreshSentenceTagsFromFirestore(),
+        ])
+      );
       const fresh = await fetchAllData();
       if (mountedRef.current && getCurrentUserId() === syncUid) {
         freshDataAppliedRef.current = true;
         setData({ ...fresh, readAt });
       }
     } catch (e) {
-      console.error('Background sync failed:', e);
+      if (!isConnectionError(e)) console.error('Background sync failed:', e);
     } finally {
       syncInFlightRef.current = false;
     }
@@ -220,6 +237,26 @@ export function ReviewDataProvider({ children }: ReviewDataProviderProps) {
       window.removeEventListener('focus', performBackgroundSync);
     };
   }, [performBackgroundSync]);
+
+  // Back online: send what was done meanwhile, and show what changed elsewhere. A guest has
+  // nothing to send, but may have opened the app for the first time without a connection.
+  useEffect(() => {
+    let wasOnline = isOnline();
+    return subscribeToConnection(() => {
+      const isBack = isOnline() && !wasOnline;
+      wasOnline = isOnline();
+      if (!isBack) return;
+      if (getCurrentUserId()) void performBackgroundSync();
+      else void fetchAllData().then((loaded) => mountedRef.current && setData(loaded));
+    });
+  }, [performBackgroundSync]);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (isOnline() && !syncInFlightRef.current) void trySyncPendingChanges();
+    }, RETRY_PENDING_MS);
+    return () => clearInterval(timer);
+  }, []);
 
   const d = data ?? EMPTY_DATA;
 

@@ -32,14 +32,12 @@ function sourceFiles(dir: string): string[] {
   });
 }
 
-/** Names passed to httpsCallable(functions, '<name>') anywhere in the web app. */
+/** Names passed to callable(functions, '<name>') anywhere in the web app. */
 function callablesUsedByApp(): string[] {
   const names = new Set<string>();
   for (const file of sourceFiles(resolve(__dirname, '../../src'))) {
     const source = readFileSync(file, 'utf8');
-    for (const match of source.matchAll(
-      /httpsCallable[\s\S]*?\(\s*functions\s*,\s*'([A-Za-z]+)'/g
-    )) {
+    for (const match of source.matchAll(/callable[\s\S]*?\(\s*functions\s*,\s*'([A-Za-z]+)'/gi)) {
       names.add(match[1]);
     }
   }

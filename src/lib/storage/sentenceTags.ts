@@ -1,5 +1,6 @@
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '../firebase';
+import { isConnectionError, isOnline, overConnection } from '../connection';
 import { userDb } from '../offlineDb/userDb';
 
 export interface SentenceTagsData {
@@ -32,7 +33,7 @@ export async function loadSentenceTags(): Promise<SentenceTagsData> {
 
   try {
     const docRef = doc(db, TAGS_DOC_PATH);
-    const docSnap = await getDoc(docRef);
+    const docSnap = await overConnection(() => getDoc(docRef));
     const result = docSnap.exists() ? parseTags(docSnap.data()) : DEFAULT_TAGS;
     await userDb.userData.put({
       key: CACHE_KEY,
@@ -42,17 +43,17 @@ export async function loadSentenceTags(): Promise<SentenceTagsData> {
     });
     return result;
   } catch (e) {
-    console.error('Failed to load sentence tags:', e);
+    if (!isConnectionError(e)) console.error('Failed to load sentence tags:', e);
   }
   return DEFAULT_TAGS;
 }
 
 export async function refreshSentenceTagsFromFirestore(): Promise<void> {
-  if (!navigator.onLine) return;
+  if (!isOnline()) return;
   try {
     const docRef = doc(db, TAGS_DOC_PATH);
     const docSnap = await getDoc(docRef);
-    if (docSnap.exists()) {
+    if (docSnap.exists() && !docSnap.metadata.fromCache) {
       await userDb.userData.put({
         key: CACHE_KEY,
         data: parseTags(docSnap.data()),
@@ -73,7 +74,7 @@ export async function saveSentenceTags(tags: SentenceTagsData): Promise<void> {
     pendingSync: 0,
   });
   const docRef = doc(db, TAGS_DOC_PATH);
-  await setDoc(docRef, tags);
+  await overConnection(() => setDoc(docRef, tags));
 }
 
 export { DEFAULT_TAGS };

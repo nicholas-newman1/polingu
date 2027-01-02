@@ -30,15 +30,16 @@ export default defineConfig({
         globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,woff2}'],
         runtimeCaching: [
           {
-            // Cache audio files from Firebase Storage
-            urlPattern: /^https:\/\/storage\.googleapis\.com\/.*\.(mp3|wav)(\?.*)?$/,
+            // The cards' audio: the built-in ones', then that of learners' own cards. Nothing
+            // expires, as src/lib/offlineAudio.ts downloads all of it for use offline.
+            urlPattern:
+              /^https:\/\/(storage\.googleapis\.com\/.*|firebasestorage\.googleapis\.com\/.*%2Fcards%2F.*)\.(mp3|wav)(\?.*)?$/,
             handler: 'CacheFirst',
             options: {
               cacheName: 'polingu-audio',
-              expiration: {
-                maxEntries: 1000,
-                maxAgeSeconds: 60 * 60 * 24 * 90, // 90 days
-              },
+              matchOptions: { ignoreVary: true },
+              // `<audio>` asks for parts of a file, and Safari plays only from such a part.
+              rangeRequests: true,
             },
           },
           {

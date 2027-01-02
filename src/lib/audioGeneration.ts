@@ -1,4 +1,5 @@
-import { getFunctions, httpsCallable } from 'firebase/functions';
+import { getFunctions } from 'firebase/functions';
+import { callable } from './callable';
 import { app } from './firebase';
 
 const functions = getFunctions(app);
@@ -33,12 +34,12 @@ interface SaveAudioResponse {
   audioUrl: string;
 }
 
-const generateAudioPreviewFn = httpsCallable<
-  GenerateAudioPreviewRequest,
-  GenerateAudioPreviewResponse
->(functions, 'generateAudioPreview');
+const generateAudioPreviewFn = callable<GenerateAudioPreviewRequest, GenerateAudioPreviewResponse>(
+  functions,
+  'generateAudioPreview'
+);
 
-const saveAudioFn = httpsCallable<SaveAudioRequest, SaveAudioResponse>(functions, 'saveAudio');
+const saveAudioFn = callable<SaveAudioRequest, SaveAudioResponse>(functions, 'saveAudio');
 
 /**
  * Generate an audio preview for the given text.

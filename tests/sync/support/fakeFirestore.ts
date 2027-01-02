@@ -7,6 +7,8 @@
  * and drive it through `remote`:
  *   - `remote.seed(path, data)` / `remote.get(path)` read and write the "server".
  *   - `remote.offline = true` makes every call reject, like an unreachable server.
+ *   - `remote.goSilent()` leaves every call waiting until `remote.reconnect()`, as on a
+ *     connection that is there but carries nothing.
  *   - `remote.fail(...)` makes chosen calls reject (permission errors, flaky network).
  *   - `remote.hold(op)` pauses the next call of `op` until released, for races.
  *   - `remote.calls` records every call that reached the server.
@@ -225,6 +227,11 @@ class RemoteFirestore {
   offline = false;
   /** `getDocsFromServer` reports `metadata.fromCache` as this value. */
   serverSnapshotsFromCache = false;
+  /** Listeners hear snapshots with `metadata.fromCache` as this value. */
+  snapshotsFromCache = false;
+  /** What the SDK's own queue still has to send, for `waitForPendingWrites`. */
+  ownQueue: Promise<void> = Promise.resolve();
+  private silence: { gate: Promise<void>; end: () => void } | null = null;
   private failures: FailureRule[] = [];
   private holds = new Map<Op, Array<{ gate: Promise<void> }>>();
   private listeners = new Set<Listener>();
@@ -233,7 +240,10 @@ class RemoteFirestore {
     this.docs.clear();
     this.calls.length = 0;
     this.offline = false;
+    this.ownQueue = Promise.resolve();
+    this.silence = null;
     this.serverSnapshotsFromCache = false;
+    this.snapshotsFromCache = false;
     this.failures = [];
     this.holds.clear();
     this.listeners.clear();
@@ -305,12 +315,19 @@ class RemoteFirestore {
     return { release };
   }
 
+  goSilent() {
+    let end!: () => void;
+    const gate = new Promise<void>((resolve) => (end = resolve));
+    this.silence = { gate, end };
+  }
+
   /** Records the call and throws if the server is unreachable or a failure rule matches. */
   enter(op: Op, path: string): Promise<void> | null {
     this.calls.push({ op, path });
     if (this.offline) {
       throw new FirestoreError('unavailable', 'Failed to reach Cloud Firestore backend');
     }
+    if (this.silence) return this.silence.gate;
     for (const rule of this.failures) {
       if (rule.remaining <= 0) continue;
       if (rule.ops && !rule.ops.includes(op)) continue;
@@ -335,10 +352,10 @@ class RemoteFirestore {
 
   /** Deliver the current state of `collectionPath` to its listeners. */
   notify(collectionPath: string) {
-    if (this.offline) return;
+    if (this.offline || this.silence) return;
     for (const listener of this.listeners) {
       if (listener.collectionPath !== collectionPath) continue;
-      const snapshot = makeQuerySnapshot(collectionPath, false);
+      const snapshot = makeQuerySnapshot(collectionPath, this.snapshotsFromCache);
       queueMicrotask(() => listener.onNext(snapshot));
     }
   }
@@ -346,6 +363,8 @@ class RemoteFirestore {
   /** Re-deliver every listened-to collection, as a reconnecting SDK would. */
   reconnect() {
     this.offline = false;
+    this.silence?.end();
+    this.silence = null;
     const paths = new Set([...this.listeners].map((l) => l.collectionPath));
     for (const path of paths) this.notify(path);
   }
@@ -555,11 +574,26 @@ export async function runTransaction<T>(
   return result;
 }
 
-export function onSnapshot(
-  ref: CollectionReference,
-  onNext: (snapshot: QuerySnapshot) => void,
-  onError?: (error: Error) => void
-): () => void {
+type OnNext = (snapshot: never) => void;
+type OnError = (error: Error) => void;
+
+/** What follows the reference in a call to `onSnapshot`: options, if any, then the callbacks. */
+export type ListenArgs =
+  [onNext: OnNext, onError?: OnError] | [options: object, onNext: OnNext, onError?: OnError];
+
+export function listenCallbacks(args: ListenArgs): { onNext: OnNext; onError?: OnError } {
+  const [onNext, onError] = (typeof args[0] === 'function' ? args : args.slice(1)) as [
+    OnNext,
+    OnError?,
+  ];
+  return { onNext, onError };
+}
+
+/** Snapshots come one per change either way, so `includeMetadataChanges` makes no difference. */
+export function onSnapshot(ref: CollectionReference, ...args: ListenArgs): () => void {
+  const callbacks = listenCallbacks(args);
+  const onNext = callbacks.onNext as (snapshot: QuerySnapshot) => void;
+  const { onError } = callbacks;
   const listener: Listener = { collectionPath: ref.path, onNext, onError };
   const unsubscribe = remote.addListener(listener);
   if (remote.offline) {
@@ -578,3 +612,10 @@ export function onSnapshot(
     unsubscribe();
   };
 }
+
+// ---------------------------------------------------------------------------
+// The SDK's own queue and connection
+
+export const waitForPendingWrites = () => remote.ownQueue;
+export const enableNetwork = async () => {};
+export const disableNetwork = async () => {};

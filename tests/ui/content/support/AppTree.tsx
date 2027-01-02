@@ -27,7 +27,6 @@ import { AdminRoute } from '../../../../src/components/AdminRoute';
 import { SignIn } from '../../../../src/components/SignIn';
 import { Layout } from '../../../../src/components/Layout';
 import { AppSnackbar } from '../../../../src/components/AppSnackbar';
-import { OfflineIndicator } from '../../../../src/components/OfflineIndicator';
 import { CustomVocabularyPage } from '../../../../src/pages/CustomVocabularyPage';
 import { CustomDeclensionPage } from '../../../../src/pages/CustomDeclensionPage';
 import { CustomSentencesPage } from '../../../../src/pages/CustomSentencesPage';
@@ -155,7 +154,6 @@ export function App({ route }: { route: string }) {
             </AuthGate>
           </AuthProvider>
           <AppSnackbar />
-          <OfflineIndicator />
         </SnackbarProvider>
       </ThemedApp>
     </ColorModeProvider>

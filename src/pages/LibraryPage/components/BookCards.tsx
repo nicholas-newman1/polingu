@@ -25,10 +25,11 @@ export function ProcessingBookCards({ books }: ProcessingBookCardsProps) {
 interface ReadyBookCardsProps {
   books: Book[];
   progressMap: Record<string, ReadingProgress>;
+  canOpen: (book: Book) => boolean;
   onMenuClick: (book: Book, anchorEl: HTMLElement) => void;
 }
 
-export function ReadyBookCards({ books, progressMap, onMenuClick }: ReadyBookCardsProps) {
+export function ReadyBookCards({ books, progressMap, canOpen, onMenuClick }: ReadyBookCardsProps) {
   const navigate = useNavigate();
 
   return books.map((book) => (
@@ -36,6 +37,7 @@ export function ReadyBookCards({ books, progressMap, onMenuClick }: ReadyBookCar
       key={book.id}
       book={book}
       progressPercent={getBookProgressPercent(book, progressMap[book.id])}
+      disabled={!canOpen(book)}
       onOpen={() => navigate(`/reader/${book.id}`)}
       onMenuClick={(anchorEl) => onMenuClick(book, anchorEl)}
     />

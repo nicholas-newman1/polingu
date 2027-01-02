@@ -6,6 +6,7 @@ import { styled } from '../lib/styled';
 import { toExampleSentences, type GenerateExampleRequest } from '../lib/generateExample';
 import { useGeneratedExamples } from '../hooks/useGeneratedExamples';
 import { GeneratedExampleOptions } from './GeneratedExampleOptions';
+import { NeedsConnection } from './NeedsConnection';
 import type { ExampleSentence } from '../types/vocabulary';
 
 const GenerateSection = styled(Box)(({ theme }) => ({
@@ -82,15 +83,17 @@ export function AiExampleGenerator({ request, onAccept }: AiExampleGeneratorProp
               >
                 Accept Selected ({generated.selected.size})
               </Button>
-              <Button
-                size="small"
-                variant="outlined"
-                startIcon={<RefreshIcon />}
-                onClick={handleGenerate}
-                disabled={isGenerating}
-              >
-                Regenerate
-              </Button>
+              <NeedsConnection>
+                <Button
+                  size="small"
+                  variant="outlined"
+                  startIcon={<RefreshIcon />}
+                  onClick={handleGenerate}
+                  disabled={isGenerating}
+                >
+                  Regenerate
+                </Button>
+              </NeedsConnection>
               <Button size="small" color="inherit" onClick={generated.clear}>
                 Discard
               </Button>
@@ -98,17 +101,23 @@ export function AiExampleGenerator({ request, onAccept }: AiExampleGeneratorProp
           </>
         ) : (
           <GenerateActions>
-            <Button
-              size="small"
-              variant="contained"
-              startIcon={
-                isGenerating ? <CircularProgress size={16} color="inherit" /> : <AutoAwesomeIcon />
-              }
-              onClick={handleGenerate}
-              disabled={isGenerating}
-            >
-              {isGenerating ? 'Generating...' : 'Generate with AI'}
-            </Button>
+            <NeedsConnection>
+              <Button
+                size="small"
+                variant="contained"
+                startIcon={
+                  isGenerating ? (
+                    <CircularProgress size={16} color="inherit" />
+                  ) : (
+                    <AutoAwesomeIcon />
+                  )
+                }
+                onClick={handleGenerate}
+                disabled={isGenerating}
+              >
+                {isGenerating ? 'Generating...' : 'Generate with AI'}
+              </Button>
+            </NeedsConnection>
           </GenerateActions>
         )}
       </GenerateSection>

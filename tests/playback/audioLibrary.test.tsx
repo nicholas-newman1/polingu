@@ -7,6 +7,8 @@ import { act, fireEvent, screen, within } from '@testing-library/react';
 import { media } from './support/media';
 import { setupBrowser } from './support/browser';
 import {
+  cacheAudioBlobFor,
+  goTo,
   player,
   queuePath,
   renderApp,
@@ -27,6 +29,8 @@ import { line } from './support/transcript';
 import { callables } from './support/firebaseFunctions';
 import { storageServer } from './support/firebaseStorage';
 import { remote } from '../sync/support/fakeFirestore';
+import { host } from '../fakes/host';
+import { checkConnection } from '../../src/lib/connection';
 
 vi.mock('firebase/firestore', () => import('./support/firestore'));
 vi.mock('firebase/storage', () => import('./support/firebaseStorage'));
@@ -187,6 +191,50 @@ describe('the track list', () => {
     await tapTrack(POEM);
     expect(media.onlyPlaying().getAttribute('src')).toBe('https://storage.test/systemAudio/s1.mp3');
     expect(player().autoQueue).toEqual(['t2', 't3']);
+  });
+});
+
+describe('without a connection', () => {
+  async function goOffline() {
+    host.answers = false;
+    await act(async () => void (await checkConnection()));
+    await settle();
+  }
+
+  test('only tracks on this device can be played, and nothing can be added or changed', async () => {
+    await openLibrary();
+    await cacheAudioBlobFor('t1');
+    await goOffline();
+    expect(rowOf(NEWS)).toHaveAttribute('aria-disabled', 'false');
+    expect(rowOf(WEATHER)).toHaveAttribute('aria-disabled', 'true');
+    expect(rowOf(WEATHER)).toHaveTextContent('Needs a connection');
+
+    await tapTrack(WEATHER);
+    expect(media.playing()).toHaveLength(0);
+    await tapTrack(NEWS);
+    expect(media.playing()).toHaveLength(1);
+
+    const menu = within(openMenuFor(NEWS));
+    expect(menu.getByRole('menuitem', { name: /^Rename/ })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
+    expect(menu.getByRole('menuitem', { name: /^Delete/ })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
+    expect(menu.getByRole('menuitem', { name: /^Play Next/ })).not.toHaveAttribute('aria-disabled');
+  });
+
+  test('a track that is not on this device says why it cannot play', async () => {
+    await openLibrary();
+    storageServer.offline = true;
+    host.answers = false;
+    await tapTrack(WEATHER);
+    goTo('/audio/player');
+    expect(
+      screen.getByText("You're offline, and this audio isn't on this device yet.")
+    ).toBeInTheDocument();
   });
 });
 

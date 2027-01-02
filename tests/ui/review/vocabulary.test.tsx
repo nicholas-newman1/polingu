@@ -317,6 +317,30 @@ describe('the daily loop', () => {
     });
   });
 
+  test('ratings on a connection that carries nothing are kept without a word of complaint', async () => {
+    seed.vocabulary(kot, pies);
+
+    const { page, session } = await openDeck();
+    network.goDead();
+    session.reveal();
+    await session.rate('Good');
+    await settle();
+    await elapse(4_000);
+    await settle();
+    session.reveal();
+    await session.rate('Good');
+    await settle();
+    expect(page.queryByRole('alert')).toBeNull();
+    expect(storedCard(PL_EN, 1)).toBeUndefined();
+
+    await network.reconnect();
+    window.dispatchEvent(new Event('focus'));
+    await settle();
+    expect(storedCard(PL_EN, 1)?.state).toBe(State.Learning);
+    expect(storedCard(PL_EN, 2)?.state).toBe(State.Learning);
+    expect(storedDoc('vocabularyReviewSession-pl-en')).toMatchObject({ reviewedToday: [1, 2] });
+  });
+
   test('a deck opened offline works from what the last visit cached', async () => {
     seed.vocabulary(kot, pies);
     // The built-in content always has sentences; the content cache is trusted only then.

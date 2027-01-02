@@ -128,8 +128,6 @@ export const audioCaches = {
   stores: new Map<string, Set<string>>(),
   /** URLs whose download fails. */
   failing: new Set<string>(),
-  /** What navigator.storage.estimate() reports as used (all site data, not just audio). */
-  usageBytes: 0,
   /** Size of each cached file's body, by URL; files without an entry are empty. */
   fileBytes: new Map<string, number>(),
 };
@@ -137,12 +135,11 @@ export const audioCaches = {
 function cacheFor(name: string) {
   if (!audioCaches.stores.has(name)) audioCaches.stores.set(name, new Set());
   const urls = audioCaches.stores.get(name)!;
+  const fileAt = (url: string) => new Response(new Uint8Array(audioCaches.fileBytes.get(url) ?? 0));
   return {
-    match: async (request: string | { url: string }) => {
-      const url = typeof request === 'string' ? request : request.url;
-      if (!urls.has(url)) return undefined;
-      return new Response(new Uint8Array(audioCaches.fileBytes.get(url) ?? 0));
-    },
+    match: async (url: string) => (urls.has(url) ? fileAt(url) : undefined),
+    matchAll: async () => [...urls].map(fileAt),
+    delete: async (url: string) => urls.delete(url),
     add: async (url: string) => {
       if (audioCaches.failing.has(url)) throw new Error(`Failed to fetch ${url}`);
       urls.add(url);
@@ -158,7 +155,7 @@ const fakeCaches = {
 
 Object.defineProperty(window.navigator, 'storage', {
   configurable: true,
-  get: () => ({ estimate: async () => ({ usage: audioCaches.usageBytes, quota: 1e10 }) }),
+  get: () => ({ persist: async () => true }),
 });
 
 export function installBrowserStubs() {
@@ -169,7 +166,6 @@ export function installBrowserStubs() {
   FakeIntersectionObserver.instances.clear();
   audioCaches.stores.clear();
   audioCaches.failing.clear();
-  audioCaches.usageBytes = 0;
   audioCaches.fileBytes.clear();
 
   vi.stubGlobal('matchMedia', matchMedia);

@@ -1,9 +1,19 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { signInWithPopup, signOut as firebaseSignOut, onAuthStateChanged } from 'firebase/auth';
 import type { User } from 'firebase/auth';
 import { auth, googleProvider } from '../lib/firebase';
 import { getCachedUser, getDataOwner, setCachedUser, setDataOwner } from '../lib/cachedAuth';
 import { clearUserData } from '../lib/offlineDb/userSync';
+import { isOnline, overConnection } from '../lib/connection';
+import { useIsOnline } from '../hooks/useIsOnline';
 
 interface AuthContextType {
   user: User | null;
@@ -36,7 +46,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(initial.user);
   const [loading, setLoading] = useState(initial.loading);
   // Null until checked. Offline it can't be, and Firebase may take long to say so.
-  const [isAdmin, setIsAdmin] = useState<boolean | null>(() => (navigator.onLine ? null : false));
+  const [isAdmin, setIsAdmin] = useState<boolean | null>(() => (isOnline() ? null : false));
+  /** Who still has to be checked, because there was no connection to do it over. */
+  const uncheckedUserRef = useRef<User | null>(null);
+
+  const checkAdmin = useCallback(async (firebaseUser: User) => {
+    uncheckedUserRef.current = firebaseUser;
+    let admin = false;
+    try {
+      const { claims } = await overConnection(() => firebaseUser.getIdTokenResult());
+      admin = !!claims.admin;
+      if (uncheckedUserRef.current === firebaseUser) uncheckedUserRef.current = null;
+    } catch {
+      // Checked again once the connection is back.
+    }
+    if (auth.currentUser?.uid === firebaseUser.uid) setIsAdmin(admin);
+  }, []);
+
+  const isConnected = useIsOnline();
+  useEffect(() => {
+    if (isConnected && uncheckedUserRef.current) void checkAdmin(uncheckedUserRef.current);
+  }, [isConnected, checkAdmin]);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
@@ -52,17 +82,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(firebaseUser);
 
       if (firebaseUser) {
-        if (navigator.onLine) {
-          try {
-            const idTokenResult = await firebaseUser.getIdTokenResult();
-            setIsAdmin(!!idTokenResult.claims.admin);
-          } catch {
-            setIsAdmin(false);
-          }
-        } else {
-          setIsAdmin(false);
-        }
+        await checkAdmin(firebaseUser);
       } else {
+        uncheckedUserRef.current = null;
         setIsAdmin(false);
       }
 
@@ -70,7 +92,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
 
     return unsubscribe;
-  }, []);
+  }, [checkAdmin]);
 
   const signInWithGoogle = async () => {
     await signInWithPopup(auth, googleProvider);

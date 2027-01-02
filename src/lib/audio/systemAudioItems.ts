@@ -1,5 +1,6 @@
 import { doc, updateDoc } from 'firebase/firestore';
-import { httpsCallable } from 'firebase/functions';
+import { callable } from '../callable';
+import { overConnection } from '../connection';
 import { db, functions } from '../firebase';
 import { cachedCollection } from '../media/cachedCollection';
 import type { SystemAudioItem, TranscriptSegment } from '../../types/audio';
@@ -15,7 +16,7 @@ export const getCachedSystemAudioItems = systemAudioItems.getCached;
 export const subscribeToSystemAudioItems = systemAudioItems.subscribe;
 export const subscribeToSystemAudioItem = systemAudioItems.subscribeOne;
 
-const createFn = httpsCallable<{ title: string; text: string }, { id: string }>(
+const createFn = callable<{ title: string; text: string }, { id: string }>(
   functions,
   'createSystemAudio'
 );
@@ -25,10 +26,7 @@ export async function createSystemAudio(data: { title: string; text: string }): 
   return result.data.id;
 }
 
-const deleteFn = httpsCallable<{ id: string }, { success: boolean }>(
-  functions,
-  'deleteSystemAudio'
-);
+const deleteFn = callable<{ id: string }, { success: boolean }>(functions, 'deleteSystemAudio');
 
 export async function deleteSystemAudio(id: string): Promise<void> {
   await deleteFn({ id });
@@ -42,5 +40,5 @@ export async function updateSystemAudio(
   const cleanUpdates: Record<string, unknown> = {};
   if (updates.title !== undefined) cleanUpdates.title = updates.title.trim();
   if (updates.transcript !== undefined) cleanUpdates.transcript = updates.transcript;
-  await updateDoc(audioRef, cleanUpdates);
+  await overConnection(() => updateDoc(audioRef, cleanUpdates));
 }

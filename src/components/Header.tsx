@@ -14,6 +14,7 @@ import {
 } from '@mui/material';
 import { BoxIconButton } from './BoxIconButton';
 import { ColorModeToggle } from './ColorModeToggle';
+import { OfflineIndicator } from './OfflineIndicator';
 import Person from '@mui/icons-material/Person';
 import Abc from '@mui/icons-material/Abc';
 import School from '@mui/icons-material/School';
@@ -119,6 +120,7 @@ export function Header({ user, onSignOut, pageTitle, backPath }: HeaderProps) {
       </Stack>
 
       <Stack direction="row" alignItems="center" spacing={1}>
+        <OfflineIndicator />
         <ColorModeToggle />
         {user ? (
           <>

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Box,
   Card,
@@ -28,16 +28,19 @@ import { useSnackbar } from '../contexts/SnackbarContext';
 import { accountErrorMessage, deleteAccountFor, downloadAccountDataFor } from '../lib/account';
 import { CONTACT_EMAIL } from './legal/LegalLayout';
 import { DeleteAccountDialog } from '../components/DeleteAccountDialog';
-import { useConjugation, useDeclension, useSentences, useVocabulary } from '../hooks/useReviewData';
+import { useAudioDownload } from '../hooks/useAudioDownload';
+import { useCardAudioUrls } from '../hooks/useCardAudioUrls';
+import { useIsOnline } from '../hooks/useIsOnline';
 import {
-  preloadAudioFiles,
-  getAudioCacheCount,
-  clearAudioCache,
-  formatCacheSize,
-  getAudioCacheSize,
-  type PreloadProgress,
-} from '../lib/audioPreloader';
-import type { Verb } from '../types/conjugation';
+  downloadAudio,
+  getSavedAudio,
+  rememberAudioChoice,
+  removeSavedAudio,
+  type SavedAudio,
+} from '../lib/offlineAudio';
+import { countOf } from '../lib/utils/countOf';
+import { formatBytes } from '../lib/utils/formatBytes';
+import { NeedsConnection } from '../components/NeedsConnection';
 import { CustomizeDashboardDialog } from '../components/CustomizeDashboardDialog';
 
 const PageContainer = styled(Box)(({ theme }) => ({
@@ -88,34 +91,140 @@ const StatsRow = styled(Box)(({ theme }) => ({
   flexWrap: 'wrap',
 }));
 
-// Helper to extract all audio URLs from verbs (infinitive + all conjugation forms)
-function getVerbAudioUrls(verbs: Verb[]): Array<{ audioUrl?: string }> {
-  const items: Array<{ audioUrl?: string }> = [];
+/** The audio kept on this device, so that cards can be heard without a connection. */
+function OfflineAudioSection() {
+  const isOnline = useIsOnline();
+  const urls = useCardAudioUrls();
+  const download = useAudioDownload();
+  const [saved, setSaved] = useState<SavedAudio>({ count: 0, bytes: 0 });
+  const [isClearing, setIsClearing] = useState(false);
+  const { isRunning, failed, isFull } = download;
 
-  for (const verb of verbs) {
-    // Infinitive audio
-    if (verb.infinitiveAudioUrl) {
-      items.push({ audioUrl: verb.infinitiveAudioUrl });
+  // Counted again when a download ends, which may have been running before this page opened.
+  useEffect(() => {
+    if (isRunning) return;
+    let cancelled = false;
+    void getSavedAudio(urls).then((next) => {
+      if (!cancelled) setSaved(next);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [urls, isRunning]);
+
+  const count = isRunning ? download.saved : saved.count;
+  const total = isRunning ? download.total : urls.length;
+  const percent = total ? Math.floor((count / total) * 100) : 0;
+
+  const handleDownload = () => {
+    rememberAudioChoice('on');
+    void downloadAudio(urls);
+  };
+
+  const handleClear = async () => {
+    setIsClearing(true);
+    try {
+      rememberAudioChoice('off');
+      await removeSavedAudio();
+      setSaved(await getSavedAudio(urls));
+    } finally {
+      setIsClearing(false);
     }
+  };
 
-    // All conjugation form audio
-    const tenses = ['present', 'past', 'future', 'imperative', 'conditional'] as const;
-    for (const tense of tenses) {
-      const forms = verb.conjugations[tense];
-      if (forms) {
-        for (const form of Object.values(forms)) {
-          if (form?.audioUrl) {
-            items.push({ audioUrl: form.audioUrl });
-          }
-        }
-      }
-    }
-  }
+  return (
+    <SettingCard>
+      <CardContent>
+        <Typography variant="subtitle1" fontWeight={600} sx={{ mb: 2 }}>
+          Offline Audio
+        </Typography>
 
-  return items;
+        <SettingRow>
+          <SettingInfo>
+            <SettingIcon>
+              <CloudDownload />
+            </SettingIcon>
+            <Box>
+              <Typography variant="body1">Keep all card audio on this device</Typography>
+              <Typography variant="body2" color="text.secondary">
+                So it plays without a connection. Once downloaded, new audio is added by itself,
+                except on mobile data.
+              </Typography>
+            </Box>
+          </SettingInfo>
+        </SettingRow>
+
+        <StatsRow>
+          <Chip
+            label={`${count.toLocaleString()} of ${total.toLocaleString()} files on this device`}
+            size="small"
+            color={total > 0 && count === total ? 'success' : 'default'}
+            variant="outlined"
+          />
+          {saved.bytes > 0 && !isRunning && (
+            <Chip label={formatBytes(saved.bytes)} size="small" variant="outlined" />
+          )}
+        </StatsRow>
+
+        {isRunning && (
+          <ProgressContainer>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
+              <Typography variant="body2">You can leave this page while it downloads.</Typography>
+              <Typography variant="body2" fontWeight={600}>
+                {percent}%
+              </Typography>
+            </Box>
+            <LinearProgress
+              variant="determinate"
+              value={percent}
+              aria-label="Audio downloaded so far"
+            />
+          </ProgressContainer>
+        )}
+        {failed > 0 && (
+          <Typography variant="body2" color="error" sx={{ mt: 2 }}>
+            {countOf(failed, 'file')} couldn&apos;t be downloaded.
+            {!isRunning && ' Download again to retry.'}
+          </Typography>
+        )}
+        {isFull && (
+          <Typography variant="body2" color="error" sx={{ mt: 2 }}>
+            There&apos;s no room on this device for the rest of the audio.
+          </Typography>
+        )}
+
+        <Box sx={{ display: 'flex', gap: 2, mt: 3 }}>
+          <Button
+            variant="contained"
+            startIcon={isRunning ? null : <CloudDownload />}
+            onClick={handleDownload}
+            disabled={isRunning || !isOnline || count === total}
+          >
+            {isRunning ? 'Downloading...' : 'Download All Audio'}
+          </Button>
+          <Button
+            variant="outlined"
+            color="error"
+            startIcon={<DeleteOutline />}
+            onClick={handleClear}
+            disabled={isClearing || (count === 0 && saved.bytes === 0)}
+          >
+            {isClearing ? 'Clearing...' : 'Clear Cache'}
+          </Button>
+        </Box>
+
+        {!isOnline && (
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 2 }}>
+            <CloudOff color="warning" fontSize="small" />
+            <Typography variant="body2" color="warning.main">
+              You&apos;re offline. Connect to download audio.
+            </Typography>
+          </Box>
+        )}
+      </CardContent>
+    </SettingCard>
+  );
 }
-
-const loadCacheStats = () => Promise.all([getAudioCacheCount(), getAudioCacheSize()]);
 
 /** Learners ask by email to download or delete their data; an admin runs the request. */
 function AccountSection() {
@@ -191,25 +300,29 @@ function AccountRequests() {
         slotProps={{ htmlInput: { 'data-qa': 'account-request-input' } }}
       />
       <Box sx={{ display: 'flex', gap: 2, mt: 2 }}>
-        <Button
-          variant="outlined"
-          startIcon={<FileDownload />}
-          onClick={handleExport}
-          disabled={!target || isExporting}
-          data-qa="download-account-data"
-        >
-          {isExporting ? 'Preparing…' : 'Download data'}
-        </Button>
-        <Button
-          variant="outlined"
-          color="error"
-          startIcon={<DeleteForever />}
-          onClick={() => setDeleteOpen(true)}
-          disabled={!target}
-          data-qa="open-delete-account"
-        >
-          Delete account
-        </Button>
+        <NeedsConnection>
+          <Button
+            variant="outlined"
+            startIcon={<FileDownload />}
+            onClick={handleExport}
+            disabled={!target || isExporting}
+            data-qa="download-account-data"
+          >
+            {isExporting ? 'Preparing…' : 'Download data'}
+          </Button>
+        </NeedsConnection>
+        <NeedsConnection>
+          <Button
+            variant="outlined"
+            color="error"
+            startIcon={<DeleteForever />}
+            onClick={() => setDeleteOpen(true)}
+            disabled={!target}
+            data-qa="open-delete-account"
+          >
+            Delete account
+          </Button>
+        </NeedsConnection>
       </Box>
       <DeleteAccountDialog
         account={target}
@@ -223,47 +336,7 @@ function AccountRequests() {
 
 export function SettingsPage() {
   const { settings, updateSettings } = useAppSettings();
-  const { systemSentences } = useSentences();
-  const { systemWords } = useVocabulary();
-  const { systemCards: systemDeclensionCards } = useDeclension();
-  const { verbs } = useConjugation();
-
-  const [isDownloading, setIsDownloading] = useState(false);
-  const [downloadProgress, setDownloadProgress] = useState<PreloadProgress | null>(null);
-  const [cacheCount, setCacheCount] = useState(0);
-  const [cacheSize, setCacheSize] = useState(0);
-  const [isClearing, setIsClearing] = useState(false);
   const [customizeOpen, setCustomizeOpen] = useState(false);
-
-  // Calculate total audio items
-  const allAudioItems = useMemo(() => {
-    const items: Array<{ audioUrl?: string }> = [
-      ...systemSentences,
-      ...systemWords,
-      ...systemDeclensionCards,
-      ...getVerbAudioUrls(verbs),
-    ];
-    return items.filter((item) => item.audioUrl);
-  }, [systemSentences, systemWords, systemDeclensionCards, verbs]);
-
-  const refreshCacheStats = useCallback(async () => {
-    const [count, size] = await loadCacheStats();
-    setCacheCount(count);
-    setCacheSize(size);
-  }, []);
-
-  // Load cache stats on mount
-  useEffect(() => {
-    let cancelled = false;
-    loadCacheStats().then(([count, size]) => {
-      if (cancelled) return;
-      setCacheCount(count);
-      setCacheSize(size);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   const handleAutoPlayChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     updateSettings({ autoPlayAudio: event.target.checked });
@@ -272,37 +345,6 @@ export function SettingsPage() {
   const handleHidePolishChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     updateSettings({ hidePolishText: event.target.checked });
   };
-
-  const handleDownloadAudio = async () => {
-    if (isDownloading || !navigator.onLine) return;
-
-    setIsDownloading(true);
-    setDownloadProgress({ loaded: 0, total: allAudioItems.length, failed: 0 });
-
-    try {
-      await preloadAudioFiles(allAudioItems, (progress) => {
-        setDownloadProgress(progress);
-      });
-      await refreshCacheStats();
-    } finally {
-      setIsDownloading(false);
-      setDownloadProgress(null);
-    }
-  };
-
-  const handleClearCache = async () => {
-    setIsClearing(true);
-    try {
-      await clearAudioCache();
-      await refreshCacheStats();
-    } finally {
-      setIsClearing(false);
-    }
-  };
-
-  const progressPercent = downloadProgress
-    ? Math.round((downloadProgress.loaded / downloadProgress.total) * 100)
-    : 0;
 
   return (
     <PageContainer>
@@ -385,88 +427,7 @@ export function SettingsPage() {
         </CardContent>
       </SettingCard>
 
-      <SettingCard>
-        <CardContent>
-          <Typography variant="subtitle1" fontWeight={600} sx={{ mb: 2 }}>
-            Offline Audio
-          </Typography>
-
-          <SettingRow>
-            <SettingInfo>
-              <SettingIcon>
-                <CloudDownload />
-              </SettingIcon>
-              <Box>
-                <Typography variant="body1">Download audio for offline use</Typography>
-                <Typography variant="body2" color="text.secondary">
-                  Pre-download all audio files so they work without internet
-                </Typography>
-              </Box>
-            </SettingInfo>
-          </SettingRow>
-
-          <StatsRow>
-            <Chip label={`${cacheCount} files cached`} size="small" variant="outlined" />
-            {cacheSize > 0 && (
-              <Chip label={formatCacheSize(cacheSize)} size="small" variant="outlined" />
-            )}
-            <Chip
-              label={`${allAudioItems.length} total audio files`}
-              size="small"
-              color="primary"
-              variant="outlined"
-            />
-          </StatsRow>
-
-          {isDownloading && downloadProgress && (
-            <ProgressContainer>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
-                <Typography variant="body2">
-                  Downloading: {downloadProgress.loaded} / {downloadProgress.total}
-                </Typography>
-                <Typography variant="body2" fontWeight={600}>
-                  {progressPercent}%
-                </Typography>
-              </Box>
-              <LinearProgress variant="determinate" value={progressPercent} />
-              {downloadProgress.failed > 0 && (
-                <Typography variant="caption" color="error" sx={{ mt: 1, display: 'block' }}>
-                  {downloadProgress.failed} files failed to download
-                </Typography>
-              )}
-            </ProgressContainer>
-          )}
-
-          <Box sx={{ display: 'flex', gap: 2, mt: 3 }}>
-            <Button
-              variant="contained"
-              startIcon={isDownloading ? null : <CloudDownload />}
-              onClick={handleDownloadAudio}
-              disabled={isDownloading || !navigator.onLine}
-            >
-              {isDownloading ? 'Downloading...' : 'Download All Audio'}
-            </Button>
-            <Button
-              variant="outlined"
-              color="error"
-              startIcon={<DeleteOutline />}
-              onClick={handleClearCache}
-              disabled={isClearing || cacheCount === 0}
-            >
-              {isClearing ? 'Clearing...' : 'Clear Cache'}
-            </Button>
-          </Box>
-
-          {!navigator.onLine && (
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 2 }}>
-              <CloudOff color="warning" fontSize="small" />
-              <Typography variant="body2" color="warning.main">
-                You're offline. Connect to download audio.
-              </Typography>
-            </Box>
-          )}
-        </CardContent>
-      </SettingCard>
+      <OfflineAudioSection />
 
       <AccountSection />
 

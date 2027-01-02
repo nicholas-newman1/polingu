@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { callables, renderApp, setupUiTests, uploads, LEARNER } from './support/app';
 import { book, seedBooks, seedReadingProgress, userPath } from './support/data';
+import { fetchBesideHost } from '../../fakes/host';
 import { remote } from './support/firestore';
 import { intersect } from './support/browser';
 import { pdfFile } from './support/pdfjs';
@@ -219,6 +220,16 @@ describe('Reading a text book', () => {
     expect(downloads).toHaveLength(1);
   });
 
+  test('a book opened once can be read on a connection that carries nothing', async () => {
+    const app = renderApp('/reader/b1');
+    await screen.findByText('Izabela');
+    app.unmount();
+
+    network.serverUnreachable();
+    renderApp('/reader/b1');
+    expect(await screen.findByText('Izabela')).toBeInTheDocument();
+  });
+
   test('a book never opened online explains that it is not available offline', async () => {
     network.goOffline();
     renderApp('/reader/b1');
@@ -241,9 +252,12 @@ describe('Reading a text book', () => {
 
   test('Retry loads the book again once the connection is back', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    vi.stubGlobal('fetch', async () => {
-      throw new TypeError('Failed to fetch');
-    });
+    vi.stubGlobal(
+      'fetch',
+      fetchBesideHost(async () => {
+        throw new TypeError('Failed to fetch');
+      })
+    );
     renderApp('/reader/b1');
     expect(await screen.findByText(LOAD_FAILED)).toBeInTheDocument();
     expect(screen.queryByText('Failed to fetch')).toBeNull();
@@ -255,9 +269,12 @@ describe('Reading a text book', () => {
 
   test('a book that failed to load offers a way back to the library', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    vi.stubGlobal('fetch', async () => {
-      throw new TypeError('Failed to fetch');
-    });
+    vi.stubGlobal(
+      'fetch',
+      fetchBesideHost(async () => {
+        throw new TypeError('Failed to fetch');
+      })
+    );
     renderApp('/reader/b1');
     fireEvent.click(await screen.findByRole('link', { name: 'Back to Library' }));
     expect(await screen.findByText('My Library')).toBeInTheDocument();

@@ -339,7 +339,7 @@ describe('background sync', () => {
 
     seedServerCard(uid, VOCAB_PL_EN, 'wordId', 'w2', ratedNow());
     setTime(AFTER_THROTTLE);
-    remote.fail({ op: 'getDocs', path: 'verbs' }, { times: 1, code: 'unavailable' });
+    remote.fail({ op: 'getDocs', path: 'verbs' }, { times: 1, code: 'internal' });
     await focusWindow();
     await act(idle);
 

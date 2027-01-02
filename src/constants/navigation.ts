@@ -83,6 +83,8 @@ export interface ExtraNavItem {
   description: string;
   fullDescription: string;
   colorKey: ColorKey;
+  /** Nothing on the page works without a connection. */
+  needsConnection?: boolean;
 }
 
 const EXTRA_NAV_ITEMS: ExtraNavItem[] = [
@@ -93,6 +95,7 @@ const EXTRA_NAV_ITEMS: ExtraNavItem[] = [
     description: 'Practise speaking aloud',
     fullDescription: 'Talk with an AI partner in everyday situations, at your own pace',
     colorKey: 'primary',
+    needsConnection: true,
   },
   {
     path: '/consonant-driller',
@@ -177,6 +180,7 @@ export const ADMIN_NAV_ITEMS: ExtraNavItem[] = [
     description: 'Edit built-in content',
     fullDescription: 'Edit the built-in vocabulary, declensions, sentences and verbs',
     colorKey: 'secondary',
+    needsConnection: true,
   },
   {
     path: '/admin/generator',
@@ -185,6 +189,7 @@ export const ADMIN_NAV_ITEMS: ExtraNavItem[] = [
     description: 'Generate & curate sentences',
     fullDescription: 'Generate, browse and curate the built-in sentences',
     colorKey: 'primary',
+    needsConnection: true,
   },
   {
     path: '/admin/missing-sentences',
@@ -193,5 +198,6 @@ export const ADMIN_NAV_ITEMS: ExtraNavItem[] = [
     description: 'Words without examples',
     fullDescription: 'Add example sentences to the vocabulary cards that have none',
     colorKey: 'info',
+    needsConnection: true,
   },
 ];

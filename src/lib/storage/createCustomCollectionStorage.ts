@@ -4,7 +4,6 @@ import {
   setDoc,
   updateDoc,
   deleteDoc,
-  onSnapshot,
   type Unsubscribe,
 } from 'firebase/firestore';
 import { db } from '../firebase';
@@ -15,8 +14,10 @@ import {
   uploadPendingRows,
 } from '../offlineDb/pendingWrites';
 import { stripUndefined, undefinedToDeleteField } from './firestoreUtils';
+import { onServerSnapshot } from './onServerSnapshot';
 import type { CustomItemBase } from '../../types/customItems';
 import { getCurrentUserId } from '../cachedAuth';
+import { isOnline, sendOrLeaveQueued } from '../connection';
 
 /**
  * Per-card subcollection storage.
@@ -27,12 +28,12 @@ import { getCurrentUserId } from '../cachedAuth';
  *
  * API:
  *   - load():                 Fast cache read from IndexedDB.
- *   - subscribe(cb):          Firestore onSnapshot listener; updates IndexedDB and invokes cb on every snapshot.
+ *   - subscribe(cb):          Listens to the server's list; updates IndexedDB and invokes cb on every change.
  *   - add/update/delete:      Single-card writes; optimistically update IndexedDB, then sync to Firestore.
  *   - uploadPending():        Uploads an item's waiting changes, before its server doc is changed by other means.
  *   - cacheServerChanges():   Records changes made to the server doc by other means in IndexedDB.
  *
- * Writes made offline stay flagged pendingSync=1 and are replayed by
+ * Writes made without a connection stay flagged pendingSync=1 and are replayed by
  * syncPendingCustomCards, which runs with the other pending-data syncs, unless the item
  * is edited online first: they then go up with that edit. A write the server refuses is
  * undone on this device too, and the error is rethrown.
@@ -58,7 +59,7 @@ async function readCachedItems<T>(collectionName: CustomCardCollection): Promise
 
 /** The learner to upload a change for straight away, or null for a guest or while offline. */
 function onlineUserId(): string | null {
-  return navigator.onLine ? getCurrentUserId() : null;
+  return isOnline() ? getCurrentUserId() : null;
 }
 
 /** Caches an item edited on this device. `sent`: whether the edit is uploaded right after. */
@@ -165,7 +166,7 @@ export function createCustomCollectionStorage<T extends CustomItemBase>(
       return () => {};
     }
     const colRef = collection(db, 'users', userId, collectionName);
-    return onSnapshot(
+    return onServerSnapshot(
       colRef,
       async (snapshot) => {
         const items = snapshot.docs.map((d) => d.data() as T);
@@ -220,8 +221,10 @@ export function createCustomCollectionStorage<T extends CustomItemBase>(
 
     try {
       const ref = doc(db, 'users', userId, collectionName, item.id);
-      await setDoc(ref, cleaned as object);
-      await markSyncedIfUnchanged(userDb.customCards, record.compoundKey, record);
+      await sendOrLeaveQueued(async () => {
+        await setDoc(ref, cleaned as object);
+        await markSyncedIfUnchanged(userDb.customCards, record.compoundKey, record);
+      });
     } catch (e) {
       console.error(`Failed to add ${collectionName}/${item.id}:`, e);
       await restoreIfUnchanged(record, previous);
@@ -244,15 +247,17 @@ export function createCustomCollectionStorage<T extends CustomItemBase>(
     const item = record.data as Record<string, unknown>;
     try {
       const ref = doc(db, 'users', userId, collectionName, id);
-      if (previous.pendingSync && !previous.sent) {
-        // The server still lacks changes made offline, or the item itself, so all of it goes.
-        await setDoc(ref, item);
-      } else {
-        // Only the given fields go to the server, normalized as they were cached.
-        const changes = Object.fromEntries(Object.keys(updates).map((key) => [key, item[key]]));
-        await updateDoc(ref, undefinedToDeleteField(changes));
-      }
-      await markSyncedIfUnchanged(userDb.customCards, record.compoundKey, record);
+      await sendOrLeaveQueued(async () => {
+        if (previous.pendingSync && !previous.sent) {
+          // The server still lacks changes made offline, or the item itself, so all of it goes.
+          await setDoc(ref, item);
+        } else {
+          // Only the given fields go to the server, normalized as they were cached.
+          const changes = Object.fromEntries(Object.keys(updates).map((key) => [key, item[key]]));
+          await updateDoc(ref, undefinedToDeleteField(changes));
+        }
+        await markSyncedIfUnchanged(userDb.customCards, record.compoundKey, record);
+      });
     } catch (e) {
       console.error(`Failed to update ${collectionName}/${id}:`, e);
       await restoreIfUnchanged(record, previous);
@@ -269,13 +274,13 @@ export function createCustomCollectionStorage<T extends CustomItemBase>(
 
     const { record, previous } = await markCachePendingDelete(collectionName, id);
 
-    if (!navigator.onLine) return;
-
     try {
       const ref = doc(db, 'users', userId, collectionName, id);
-      await deleteDoc(ref);
-      if (record) await removeIfUnchanged(userDb.customCards, record.compoundKey, record);
-      else await removeCacheItem(collectionName, id);
+      await sendOrLeaveQueued(async () => {
+        await deleteDoc(ref);
+        if (record) await removeIfUnchanged(userDb.customCards, record.compoundKey, record);
+        else await removeCacheItem(collectionName, id);
+      });
     } catch (e) {
       console.error(`Failed to delete ${collectionName}/${id}:`, e);
       if (record) await restoreIfUnchanged(record, previous);

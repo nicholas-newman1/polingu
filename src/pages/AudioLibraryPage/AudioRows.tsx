@@ -147,18 +147,31 @@ function TrackStateIcon({ isActive }: { isActive: boolean }) {
   return isActive && isPlaying ? <PauseIcon /> : <PlayArrowIcon />;
 }
 
+interface ReadyTrackRowProps extends RowProps {
+  isActive: boolean;
+  /** There is no connection, and the track isn't on this device. */
+  disabled: boolean;
+  onClick: () => void;
+}
+
 export function ReadyTrackRow({
   item,
   isActive,
+  disabled,
   onClick,
   onOpenMenu,
-}: RowProps & { isActive: boolean; onClick: () => void }) {
+}: ReadyTrackRowProps) {
+  const dimmed = disabled ? { opacity: 0.5 } : {};
   return (
-    <TrackRow onClick={onClick}>
-      <TrackIcon sx={LARGE_ICON}>
+    <TrackRow
+      onClick={disabled ? undefined : onClick}
+      aria-disabled={disabled}
+      sx={disabled ? { cursor: 'default' } : undefined}
+    >
+      <TrackIcon sx={{ ...LARGE_ICON, ...dimmed }}>
         <TrackStateIcon isActive={isActive} />
       </TrackIcon>
-      <Box sx={{ minWidth: 0, flex: 1 }}>
+      <Box sx={{ minWidth: 0, flex: 1, ...dimmed }}>
         <Typography
           variant="body2"
           fontWeight={700}
@@ -170,7 +183,9 @@ export function ReadyTrackRow({
         <Stack direction="row" spacing={1} alignItems="center">
           <MetaText noWrap>{formatDuration(item.duration)}</MetaText>
           <Bullet />
-          <MetaText noWrap>{formatCreatedDate(item.createdAt)}</MetaText>
+          <MetaText noWrap>
+            {disabled ? 'Needs a connection' : formatCreatedDate(item.createdAt)}
+          </MetaText>
           <SystemTag item={item} />
         </Stack>
       </Box>

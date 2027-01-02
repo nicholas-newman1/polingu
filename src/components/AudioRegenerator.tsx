@@ -6,6 +6,8 @@ import GraphicEqIcon from '@mui/icons-material/GraphicEq';
 import { styled } from '../lib/styled';
 import { alpha } from '../lib/theme';
 import { generateAudioPreview, saveAudio, type AudioType } from '../lib/audioGeneration';
+import { describeFailure } from '../lib/connection';
+import { NeedsConnection } from './NeedsConnection';
 import type { Tense } from '../types/conjugation';
 
 const AudioSection = styled(Box)(({ theme }) => ({
@@ -103,7 +105,7 @@ function useAudioRegeneration({
       audio.play().catch(() => {});
     } catch (err) {
       console.error('Failed to generate audio:', err);
-      setError('Failed to generate audio. Please try again.');
+      setError(describeFailure(err, 'Failed to generate audio. Please try again.'));
     } finally {
       setIsProcessing(false);
     }
@@ -197,19 +199,21 @@ export function AudioRegenerator({
         </Typography>
       )}
 
-      <Button
-        size="small"
-        variant="outlined"
-        color="info"
-        startIcon={
-          isProcessing ? <CircularProgress size={16} color="inherit" /> : <GraphicEqIcon />
-        }
-        onClick={generate}
-        disabled={isProcessing || !text.trim()}
-        fullWidth
-      >
-        {isProcessing ? 'Generating...' : currentAudioUrl ? 'Regenerate Audio' : 'Generate Audio'}
-      </Button>
+      <NeedsConnection>
+        <Button
+          size="small"
+          variant="outlined"
+          color="info"
+          startIcon={
+            isProcessing ? <CircularProgress size={16} color="inherit" /> : <GraphicEqIcon />
+          }
+          onClick={generate}
+          disabled={isProcessing || !text.trim()}
+          fullWidth
+        >
+          {isProcessing ? 'Generating...' : currentAudioUrl ? 'Regenerate Audio' : 'Generate Audio'}
+        </Button>
+      </NeedsConnection>
 
       {text.trim() && (
         <Typography variant="caption" color="text.disabled" sx={{ mt: -0.5 }}>
@@ -254,15 +258,17 @@ export function InlineAudioRegenerator({
           {isPlayingCurrent ? <StopIcon fontSize="small" /> : <VolumeUpIcon fontSize="small" />}
         </IconButton>
       )}
-      <IconButton
-        size="small"
-        onClick={generate}
-        disabled={isProcessing || !text.trim()}
-        color="info"
-        sx={{ p: 0.5 }}
-      >
-        {isProcessing ? <CircularProgress size={16} /> : <GraphicEqIcon fontSize="small" />}
-      </IconButton>
+      <NeedsConnection>
+        <IconButton
+          size="small"
+          onClick={generate}
+          disabled={isProcessing || !text.trim()}
+          color="info"
+          sx={{ p: 0.5 }}
+        >
+          {isProcessing ? <CircularProgress size={16} /> : <GraphicEqIcon fontSize="small" />}
+        </IconButton>
+      </NeedsConnection>
     </Box>
   );
 }

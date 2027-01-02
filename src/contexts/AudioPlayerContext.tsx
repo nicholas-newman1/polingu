@@ -12,6 +12,7 @@ import { subscribeToAudioItem, subscribeToSystemAudioItem } from '../lib/audio';
 import type { AudioItem, SystemAudioItem, TranscriptSegment } from '../types/audio';
 import { useQueueManager, type QueueManager, type QueueSection } from '../hooks/useQueueManager';
 import { subscribeAudioModeEvent } from '../lib/audio/audioModeBus';
+import { OfflineError } from '../lib/connection';
 import { useAudioLibrary } from './audioPlayer/useAudioLibrary';
 import { useAudioUrlResolver } from './audioPlayer/useAudioUrlResolver';
 import { promotePreloaded, usePreloadTrack, type PreloadedTrack } from './audioPlayer/preloadSlots';
@@ -198,8 +199,12 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
             setAudioUrl(url);
             setLoading(false);
           },
-          () => {
-            setError('Failed to load audio file.');
+          (e) => {
+            setError(
+              e instanceof OfflineError
+                ? "You're offline, and this audio isn't on this device yet."
+                : 'Failed to load audio file.'
+            );
             setLoading(false);
           }
         );

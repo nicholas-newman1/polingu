@@ -3,7 +3,8 @@ import { Box, Typography, Card, IconButton, CircularProgress } from '@mui/materi
 import AddIcon from '@mui/icons-material/Add';
 import HeadphonesIcon from '@mui/icons-material/Headphones';
 import { styled } from '../../lib/styled';
-import { uploadAudio } from '../../lib/audio';
+import { getSavedTrackIds, uploadAudio } from '../../lib/audio';
+import { useOpensOffline } from '../../hooks/useOpensOffline';
 import { useAudioPlayerContext } from '../../contexts/AudioPlayerContext';
 import { useAuthContext } from '../../contexts/AuthContext';
 import { useSnackbar } from '../../contexts/SnackbarContext';
@@ -54,6 +55,7 @@ export function AudioLibraryPage() {
   } = useAudioPlayerContext();
   const { isAdmin } = useAuthContext();
   const { showSnackbar } = useSnackbar();
+  const opensOffline = useOpensOffline(getSavedTrackIds);
   const [uploadProgress, setUploadProgress] = useState<UploadProgress | null>(null);
   const [menuAnchor, setMenuAnchor] = useState<{ el: HTMLElement; item: MergedItem } | null>(null);
   const [renaming, setRenaming] = useState<MergedItem | null>(null);
@@ -146,6 +148,7 @@ export function AudioLibraryPage() {
             key={item.id}
             item={item}
             isActive={item.id === activeAudioId}
+            disabled={item.id !== activeAudioId && !opensOffline(item.id)}
             onClick={() => handleTrackClick(item)}
             onOpenMenu={openMenu}
           />

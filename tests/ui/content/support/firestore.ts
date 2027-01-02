@@ -66,11 +66,8 @@ function documentSnapshot(ref: DocumentReference): base.DocumentSnapshot {
 
 type AnyRef = CollectionReference | Query | DocumentReference;
 
-export function onSnapshot(
-  ref: AnyRef,
-  onNext: (snapshot: never) => void,
-  onError?: (error: Error) => void
-): () => void {
+export function onSnapshot(ref: AnyRef, ...args: base.ListenArgs): () => void {
+  const { onNext, onError } = base.listenCallbacks(args);
   if (ref.type === 'collection') {
     return base.onSnapshot(ref, onNext as (s: base.QuerySnapshot) => void, onError);
   }

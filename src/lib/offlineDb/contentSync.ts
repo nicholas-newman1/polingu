@@ -1,5 +1,6 @@
 import { collection, getDocs } from 'firebase/firestore';
 import { db } from '../firebase';
+import { isOnline, OfflineError, overConnection } from '../connection';
 import { contentDb } from './contentDb';
 import type { Sentence } from '../../types/sentences';
 import type { Verb } from '../../types/conjugation';
@@ -28,7 +29,7 @@ export async function loadContentData(): Promise<ContentData> {
   const cached = await loadCachedContent();
   if (cached.sentences.length > 0) return cached;
 
-  if (navigator.onLine) {
+  if (isOnline()) {
     try {
       return await syncContentFromFirestore();
     } catch (e) {
@@ -54,12 +55,18 @@ async function loadCachedContent(): Promise<ContentData> {
  * Returns the synced data.
  */
 export async function syncContentFromFirestore(): Promise<ContentData> {
-  const [sentencesSnap, verbsSnap, vocabSnap, declensionSnap] = await Promise.all([
-    getDocs(collection(db, 'sentences')),
-    getDocs(collection(db, 'verbs')),
-    getDocs(collection(db, 'vocabulary')),
-    getDocs(collection(db, 'declensionCards')),
-  ]);
+  const snapshots = await overConnection(() =>
+    Promise.all([
+      getDocs(collection(db, 'sentences')),
+      getDocs(collection(db, 'verbs')),
+      getDocs(collection(db, 'vocabulary')),
+      getDocs(collection(db, 'declensionCards')),
+    ])
+  );
+  // When it can't reach the server Firestore answers with what it has cached, which may be
+  // nothing at all. That must not replace the good copy kept here.
+  if (snapshots.some((snapshot) => snapshot.metadata.fromCache)) throw new OfflineError();
+  const [sentencesSnap, verbsSnap, vocabSnap, declensionSnap] = snapshots;
 
   const sentences = sentencesSnap.docs.map((d) => d.data() as Sentence);
   const verbs = verbsSnap.docs.map((d) => d.data() as Verb);

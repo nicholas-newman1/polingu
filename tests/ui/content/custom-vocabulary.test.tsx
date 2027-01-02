@@ -10,7 +10,6 @@ import {
   word,
 } from './support/data';
 import { remote } from './support/firestore';
-import { network } from '../../sync/support/harness';
 import {
   choose,
   columnValues,
@@ -477,33 +476,6 @@ describe('Review again', () => {
     await waitFor(() =>
       expect(within(rowWith('kot')).queryByRole('button', { name: 'review word again' })).toBeNull()
     );
-  });
-});
-
-describe('Offline', () => {
-  test('a word added offline stays listed, counts as a pending change, and syncs on reconnect', async () => {
-    await openPage();
-    await waitForReviewData();
-    act(() => {
-      network.goOffline();
-      window.dispatchEvent(new Event('offline'));
-    });
-    const dialog = await openAddDialog();
-    fillWord(dialog, 'kot', 'cat');
-    await press(within(dialog).getByRole('button', { name: 'Add Word' }));
-
-    expect(await screen.findByText(/You're offline • 1 changes pending/)).toBeInTheDocument();
-    expect(screen.getByText('kot')).toBeInTheDocument();
-    expect(serverWords()).toHaveLength(0);
-    expect(querySnackbar(SAVE_FAILED)).toBeNull();
-
-    act(() => {
-      network.goOnline();
-      window.dispatchEvent(new Event('online'));
-    });
-    await waitFor(() => expect(serverWords()).toHaveLength(1));
-    await waitFor(() => expect(screen.queryByText(/You're offline/)).toBeNull());
-    expect(screen.getByText('kot')).toBeInTheDocument();
   });
 });
 

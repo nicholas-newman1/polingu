@@ -24,6 +24,7 @@ import {
   signIn,
   userPath,
 } from './support/harness';
+import { fetchBesideHost } from '../fakes/host';
 
 vi.mock('firebase/firestore', () => import('./support/fakeFirestore'));
 vi.mock('firebase/storage', () => import('./support/fakeStorage'));
@@ -71,7 +72,7 @@ function stubDownloads(body: string, ok = true) {
     ok,
     text: async () => body,
   }));
-  vi.stubGlobal('fetch', fetchMock);
+  vi.stubGlobal('fetch', fetchBesideHost(fetchMock));
   return fetchMock;
 }
 

@@ -4,6 +4,7 @@ import {
   type GeneratedExample,
   type GenerateExampleRequest,
 } from '../lib/generateExample';
+import { describeFailure } from '../lib/connection';
 import { useSelectableList } from './useSelectableList';
 
 interface UseGeneratedExamplesOptions {
@@ -35,7 +36,7 @@ export function useGeneratedExamples({ errorMessage, limit }: UseGeneratedExampl
         if (isLatest()) show(examples.slice(0, limit));
       } catch (err) {
         console.error('Failed to generate examples:', err);
-        if (isLatest()) setError(errorMessage);
+        if (isLatest()) setError(describeFailure(err, errorMessage));
       } finally {
         if (isLatest()) setIsGenerating(false);
       }

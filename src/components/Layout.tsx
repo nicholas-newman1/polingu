@@ -5,6 +5,7 @@ import { styled } from '../lib/styled';
 import { BoxIconButton } from './BoxIconButton';
 import Home from '@mui/icons-material/Home';
 import { Header } from './Header';
+import { OfflineDataKeeper } from './OfflineDataKeeper';
 import { QuickAddFab } from './QuickAddFab';
 import { PageLoading } from './PageLoading';
 import { ScrollToTopOnNavigate } from './ScrollToTopOnNavigate';
@@ -13,6 +14,7 @@ import { TranslatorModal } from './BottomMenu/TranslatorModal';
 import { LimitReachedDialog } from './LimitReachedDialog';
 import { BottomMenuBar } from './BottomMenu/BottomMenuBar';
 import { useAuthContext } from '../contexts/AuthContext';
+import { useConfirmSignOut } from '../hooks/useConfirmSignOut';
 import { PageTitleContext, PageTitleProvider } from '../contexts/PageTitleContext';
 import { AddToVocabularyProvider } from '../contexts/AddToVocabularyContext';
 import { ExplainTranslationProvider } from '../contexts/ExplainTranslationContext';
@@ -114,8 +116,10 @@ function LayoutContent() {
   const navigate = useNavigate();
   const pageTitleContext = useContext(PageTitleContext);
   const onDashboard = location.pathname === '/dashboard';
+  const { confirmSignOut, confirmDialog } = useConfirmSignOut();
 
   const handleSignOut = async () => {
+    if (!(await confirmSignOut())) return;
     await signOut();
     navigate('/login');
   };
@@ -163,6 +167,8 @@ function LayoutContent() {
             <CheatSheetDrawers />
             <TranslatorModal />
             <LimitReachedDialog />
+            {confirmDialog}
+            <OfflineDataKeeper />
 
             {user && <QuickAddFab />}
             <ListeningMiniBar />

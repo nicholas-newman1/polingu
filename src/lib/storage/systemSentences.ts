@@ -1,4 +1,5 @@
-import { collection, doc, getDocs, setDoc } from 'firebase/firestore';
+import { collection, doc, getDocsFromServer, setDoc } from 'firebase/firestore';
+import { overConnection } from '../connection';
 import { db } from '../firebase';
 import type { CEFRLevel, Sentence } from '../../types/sentences';
 import { withNextSentenceIds } from '../sentences/sentenceIds';
@@ -18,7 +19,7 @@ export const updateSentenceTranslation = sentences.updateTranslation;
 export async function assignNewSentenceIds<S extends { level: CEFRLevel }>(
   newSentences: S[]
 ): Promise<Array<S & { id: string }>> {
-  const snapshot = await getDocs(collection(db, 'sentences'));
+  const snapshot = await overConnection(() => getDocsFromServer(collection(db, 'sentences')));
   return withNextSentenceIds(
     snapshot.docs.map((d) => ({ id: d.id })),
     newSentences
@@ -27,7 +28,7 @@ export async function assignNewSentenceIds<S extends { level: CEFRLevel }>(
 
 export async function createSentence(sentence: Sentence): Promise<void> {
   const docRef = doc(db, 'sentences', sentence.id);
-  await setDoc(docRef, withCreatedAt(sentence));
+  await overConnection(() => setDoc(docRef, withCreatedAt(sentence)));
 }
 
 export async function createSentences(sentences: Sentence[]): Promise<void> {

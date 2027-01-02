@@ -6,6 +6,7 @@ import { styled } from '../../lib/styled';
 import { CONVERSATION_CONTROLS_HEIGHT, HEADER_HEIGHT } from '../../constants/layout';
 import { useConversation } from '../../contexts/ConversationContext';
 import { useRecorder } from '../../hooks/useRecorder';
+import { useIsOnline } from '../../hooks/useIsOnline';
 import { pauseOtherAudio } from '../../lib/audio/audioModeBus';
 import {
   hasSpoken,
@@ -69,6 +70,7 @@ export function TalkView({ topic }: { topic: ConversationTopic }) {
     useConversation();
   const { lines, waitingFor, failure, nothingHeard, ended, phrase } = conversation;
   const recorder = useRecorder(sendSpeech);
+  const isOnline = useIsOnline();
   const [askingPhrase, setAskingPhrase] = useState(false);
 
   const isRecording = recorder.status !== 'idle';
@@ -198,7 +200,10 @@ export function TalkView({ topic }: { topic: ConversationTopic }) {
 
       <TalkControls
         recorder={recorder}
-        waitingFor={describeWait(conversation)}
+        waitingFor={
+          describeWait(conversation) ??
+          (isOnline || isRecording ? null : "You're offline. Connect to go on talking.")
+        }
         onTalk={talk}
         onAskPhrase={() => setAskingPhrase(true)}
       />

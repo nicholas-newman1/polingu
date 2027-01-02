@@ -16,6 +16,9 @@ import type {
 import { listeningSettingsDoc } from '../lib/storage/userDocs';
 import { useUserDoc } from '../hooks/useUserDoc';
 import { emitAudioModeEvent, subscribeAudioModeEvent } from '../lib/audio/audioModeBus';
+import { checkConnection, isOnline, OfflineError, overConnection } from '../lib/connection';
+import { isAudioSaved } from '../lib/offlineAudio';
+import { useSnackbar } from './SnackbarContext';
 
 interface ListeningStartOptions {
   meta: ListeningSessionMeta;
@@ -70,6 +73,26 @@ function decideAfterEnded(
   return { type: 'advance', gapMs: group.gapBetweenCards * 1000 };
 }
 
+/** Starts the element's clip, or throws an OfflineError once it is clear that it can't be loaded. */
+async function startClip(audio: HTMLAudioElement, url: string): Promise<void> {
+  // Asked for before anything is waited on, as phones only allow it in direct answer to a tap.
+  const started = Promise.resolve(audio.play());
+  started.catch(() => {}); // Thrown below, if it still matters by then.
+  try {
+    await overConnection(() => started);
+  } catch (error) {
+    if (!(error instanceof OfflineError) || !(await isAudioSaved(url))) throw error;
+    await started;
+  }
+}
+
+/** The first card from `index` on that can be played now; the queue's length if there is none. */
+async function findPlayable(queue: ListeningQueueItem[], index: number): Promise<number> {
+  if (isOnline() && (await checkConnection())) return index;
+  while (index < queue.length && !(await isAudioSaved(queue[index].audioUrl))) index++;
+  return index;
+}
+
 export function useListening(): ListeningContextType {
   const ctx = useContext(ListeningContext);
   if (!ctx) throw new Error('useListening must be used within ListeningProvider');
@@ -82,6 +105,7 @@ export function ListeningProvider({ children }: { children: ReactNode }) {
     loading: settingsLoading,
     update: saveSettings,
   } = useUserDoc(listeningSettingsDoc);
+  const { showSnackbar } = useSnackbar();
 
   const [queue, setQueue] = useState<ListeningQueueItem[]>([]);
   const [meta, setMeta] = useState<ListeningSessionMeta | null>(null);
@@ -96,6 +120,8 @@ export function ListeningProvider({ children }: { children: ReactNode }) {
   const indexRef = useRef(currentIndex);
   const repetitionRef = useRef(currentRepetition);
   const isActiveRef = useRef(false);
+  // Counts the clips started and stopped, so that one left behind can't move the session on.
+  const attemptRef = useRef(0);
   // Settings are also loaded from storage, not only set by updateSettings, so this follows them.
   const settingsRef = useRef(settings);
 
@@ -111,6 +137,8 @@ export function ListeningProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const resetSession = useCallback(() => {
+    isActiveRef.current = false;
+    attemptRef.current++;
     queueRef.current = [];
     indexRef.current = 0;
     repetitionRef.current = 1;
@@ -121,28 +149,57 @@ export function ListeningProvider({ children }: { children: ReactNode }) {
     setIsPlaying(false);
   }, []);
 
-  /** Plays one repetition of a card in the queue, from the start. */
-  const playClip = useCallback((index: number, repetition: number) => {
-    indexRef.current = index;
-    repetitionRef.current = repetition;
-    setCurrentIndex(index);
-    setCurrentRepetition(repetition);
-    setIsPlaying(true);
+  /**
+   * Plays one repetition of a card in the queue, from the start. If its clip can't be loaded, as
+   * when it isn't on this device and there is no connection, goes on to the next one that can.
+   */
+  const playClip = useCallback(
+    function playFrom(index: number, repetition: number) {
+      const attempt = ++attemptRef.current;
+      indexRef.current = index;
+      repetitionRef.current = repetition;
+      setCurrentIndex(index);
+      setCurrentRepetition(repetition);
+      setIsPlaying(true);
 
-    const audio = audioElRef.current;
-    const url = queueRef.current[index]?.audioUrl;
-    if (!audio || !isActiveRef.current || !url) return;
-    if (audio.getAttribute('src') !== url) {
-      audio.setAttribute('src', url);
-      audio.load();
-    }
-    audio.currentTime = 0;
-    audio.playbackRate = settingsRef.current.playbackRate;
-    const promise = audio.play();
-    if (promise && typeof promise.catch === 'function') {
-      promise.catch((err) => console.error('listening audio play failed', err));
-    }
-  }, []);
+      const audio = audioElRef.current;
+      const url = queueRef.current[index]?.audioUrl;
+      if (!audio || !isActiveRef.current || !url) return;
+
+      const skip = async () => {
+        const nextIndex = await findPlayable(queueRef.current, index + 1);
+        if (attemptRef.current !== attempt) return;
+        if (nextIndex < queueRef.current.length) {
+          playFrom(nextIndex, 1);
+          return;
+        }
+        resetSession();
+        if (!isOnline()) {
+          showSnackbar(
+            "You're offline, and the rest of this audio isn't on this device. " +
+              'You can download it in Settings when you have a connection.',
+            'info'
+          );
+        }
+      };
+
+      audio.onerror = () => {
+        if (attemptRef.current === attempt) void skip();
+      };
+      if (audio.getAttribute('src') !== url) {
+        audio.setAttribute('src', url);
+        audio.load();
+      }
+      audio.currentTime = 0;
+      audio.playbackRate = settingsRef.current.playbackRate;
+      startClip(audio, url).catch((err) => {
+        if (attemptRef.current !== attempt) return;
+        if (err instanceof OfflineError) void skip();
+        else console.error('listening audio play failed', err);
+      });
+    },
+    [resetSession, showSnackbar]
+  );
 
   const currentItem = queue[currentIndex] ?? null;
 
@@ -158,7 +215,6 @@ export function ListeningProvider({ children }: { children: ReactNode }) {
       const rep = repetitionRef.current;
       const decision = decideAfterEnded(queueRef.current, idx, rep, settingsRef.current);
       if (decision.type === 'finish') {
-        isActiveRef.current = false;
         resetSession();
         return;
       }
@@ -194,6 +250,7 @@ export function ListeningProvider({ children }: { children: ReactNode }) {
 
     const unsubscribe = subscribeAudioModeEvent('audio-started', () => {
       if (isActiveRef.current) {
+        attemptRef.current++;
         clearPendingTimer();
         audio.pause();
         setIsPlaying(false);
@@ -238,14 +295,13 @@ export function ListeningProvider({ children }: { children: ReactNode }) {
 
   const stop = useCallback(() => {
     clearPendingTimer();
-    isActiveRef.current = false;
+    resetSession();
     const audio = audioElRef.current;
     if (audio) {
       audio.pause();
       audio.removeAttribute('src');
       audio.load();
     }
-    resetSession();
   }, [clearPendingTimer, resetSession]);
 
   const play = useCallback(() => {
@@ -256,6 +312,7 @@ export function ListeningProvider({ children }: { children: ReactNode }) {
 
   const pause = useCallback(() => {
     // In the gap between clips the element is already paused, so no `pause` event follows.
+    attemptRef.current++;
     setIsPlaying(false);
     clearPendingTimer();
     audioElRef.current?.pause();

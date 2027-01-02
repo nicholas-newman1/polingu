@@ -1,5 +1,6 @@
 import { doc, getDoc, updateDoc } from 'firebase/firestore';
-import { httpsCallable } from 'firebase/functions';
+import { callable } from '../callable';
+import { OfflineError, overConnection } from '../connection';
 import { db, functions } from '../firebase';
 import { cachedCollection } from '../media/cachedCollection';
 import { getStorageDownloadUrl } from '../media/storageFiles';
@@ -28,18 +29,13 @@ export async function getBook(bookId: string): Promise<Book | null> {
   const userId = getCurrentUserId();
   if (!userId) return null;
 
-  if (!navigator.onLine) {
-    const cached = await getCachedBooks();
-    return cached.find((b) => b.id === bookId) ?? null;
-  }
-
   try {
     const bookRef = doc(db, 'users', userId, 'books', bookId);
-    const bookDoc = await getDoc(bookRef);
+    const bookDoc = await overConnection(() => getDoc(bookRef));
     if (!bookDoc.exists()) return null;
     return bookDoc.data() as Book;
   } catch (e) {
-    console.error('Failed to fetch book from Firestore:', e);
+    if (!(e instanceof OfflineError)) console.error('Failed to fetch book from Firestore:', e);
     const cached = await getCachedBooks();
     return cached.find((b) => b.id === bookId) ?? null;
   }
@@ -62,17 +58,17 @@ export async function getBookTextContent(bookId: string, storagePath: string): P
     return cached.data as string;
   }
 
-  if (!navigator.onLine) {
-    throw new BookTextOfflineError();
+  let text: string;
+  try {
+    text = await overConnection(async () => {
+      const response = await fetch(await getBookDownloadUrl(storagePath));
+      if (!response.ok) throw new Error('Failed to load text content.');
+      return response.text();
+    });
+  } catch (e) {
+    throw e instanceof OfflineError ? new BookTextOfflineError() : e;
   }
 
-  const url = await getBookDownloadUrl(storagePath);
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error('Failed to load text content.');
-  }
-
-  const text = await response.text();
   await userDb.userData.put({
     key: cacheKey,
     data: text,
@@ -81,6 +77,12 @@ export async function getBookTextContent(bookId: string, storagePath: string): P
   });
 
   return text;
+}
+
+/** The books whose text is on this device, so they open without a connection. PDFs never are. */
+export async function getSavedBookIds(): Promise<Set<string>> {
+  const keys = await userDb.userData.where('key').startsWith(BOOK_TEXT_CACHE_PREFIX).primaryKeys();
+  return new Set(keys.map((key) => key.slice(BOOK_TEXT_CACHE_PREFIX.length)));
 }
 
 async function clearBookTextCache(bookId: string): Promise<void> {
@@ -102,7 +104,7 @@ interface DeleteBookRequest {
 }
 
 export async function deleteBook(bookId: string): Promise<void> {
-  const deleteFn = httpsCallable<DeleteBookRequest, { success: boolean }>(functions, 'deleteBook');
+  const deleteFn = callable<DeleteBookRequest, { success: boolean }>(functions, 'deleteBook');
   await deleteFn({ bookId });
   await clearBookTextCache(bookId);
 }
@@ -121,11 +123,11 @@ export async function updateBook(
   if (updates.author !== undefined) cleanUpdates.author = updates.author.trim() || undefined;
   if (updates.color !== undefined) cleanUpdates.color = updates.color;
 
-  await updateDoc(bookRef, undefinedToDeleteField(cleanUpdates));
+  await overConnection(() => updateDoc(bookRef, undefinedToDeleteField(cleanUpdates)));
 }
 
 export async function getStorageUsage(): Promise<{ usedBytes: number; maxBytes: number }> {
-  const getUsageFn = httpsCallable<void, { usedBytes: number; maxBytes: number }>(
+  const getUsageFn = callable<void, { usedBytes: number; maxBytes: number }>(
     functions,
     'getStorageUsage'
   );

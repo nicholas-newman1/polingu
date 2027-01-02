@@ -7,11 +7,13 @@
  */
 import { beforeEach, vi } from 'vitest';
 import { createEmptyCard, type Card } from 'ts-fsrs';
+import { checkConnection } from '../../../src/lib/connection';
 import { userDb } from '../../../src/lib/offlineDb/userDb';
 import { contentDb } from '../../../src/lib/offlineDb/contentDb';
 import rateCard from '../../../src/lib/fsrsUtils/rateCard';
 import { remote } from './fakeFirestore';
 import { signInFakeUser } from '../../fakes/firebase';
+import { host } from '../../fakes/host';
 
 let online = true;
 Object.defineProperty(window.navigator, 'onLine', {
@@ -27,11 +29,27 @@ export const network = {
   },
   goOnline() {
     online = true;
+    host.answers = true;
     remote.reconnect();
+  },
+  /**
+   * navigator.onLine stays true, and requests are neither answered nor refused: a VPN that has
+   * lost its connection, or a signal too weak to carry anything.
+   */
+  goDead() {
+    online = true;
+    host.answers = false;
+    remote.goSilent();
+  },
+  /** Back online after `serverUnreachable()`, once the app has noticed. */
+  async reconnect() {
+    network.goOnline();
+    await checkConnection();
   },
   /** navigator.onLine stays true, but nothing reaches the server (captive portal, flaky link). */
   serverUnreachable() {
     online = true;
+    host.answers = false;
     remote.offline = true;
   },
 };
@@ -39,6 +57,7 @@ export const network = {
 export function setupSyncTests() {
   beforeEach(async () => {
     online = true;
+    await checkConnection(); // The app still believes what the last test ended with.
     remote.reset();
     await Promise.all([
       userDb.userData.clear(),

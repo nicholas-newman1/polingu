@@ -59,6 +59,17 @@ export async function getCachedAudioBlob(
   }
 }
 
+/** The tracks whose audio is on this device, so they play without a connection. */
+export async function getSavedTrackIds(): Promise<Set<string>> {
+  const db = await openDb();
+  const keys = await new Promise<IDBValidKey[]>((resolve, reject) => {
+    const request = db.transaction(STORE_NAME, 'readonly').objectStore(STORE_NAME).getAllKeys();
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  return new Set(keys.map(String));
+}
+
 export async function cacheAudioBlob(
   audioId: string,
   storagePath: string,

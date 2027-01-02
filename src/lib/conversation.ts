@@ -1,4 +1,5 @@
-import { httpsCallable } from 'firebase/functions';
+import { callable } from './callable';
+import { OfflineError } from './connection';
 import { functions } from './firebase';
 import { encodeSpeech } from './audio/speech';
 import type {
@@ -57,9 +58,7 @@ export function toConversationError(error: unknown, action?: Action): Conversati
       false
     );
   }
-  if (!navigator.onLine) {
-    return new ConversationError("You're offline. Connect, then try again.", true);
-  }
+  if (error instanceof OfflineError) return new ConversationError(error.message, true);
   if (code === 'functions/unavailable') {
     return new ConversationError(
       'Conversations are temporarily unavailable. Please try again later.',
@@ -91,7 +90,7 @@ type Action = keyof typeof TIMEOUT_MS;
 
 async function request<T>(action: Action, fields: object): Promise<T> {
   try {
-    const call = httpsCallable<object, T>(functions, 'conversation', {
+    const call = callable<object, T>(functions, 'conversation', {
       timeout: TIMEOUT_MS[action],
     });
     return (await call({ action, ...fields })).data;

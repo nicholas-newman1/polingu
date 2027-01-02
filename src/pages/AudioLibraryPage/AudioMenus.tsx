@@ -10,6 +10,7 @@ import TextFieldsIcon from '@mui/icons-material/TextFields';
 import FileUploadIcon from '@mui/icons-material/FileUpload';
 import { useAudioPlayerContext } from '../../contexts/AudioPlayerContext';
 import { useSnackbar } from '../../contexts/SnackbarContext';
+import { useIsOnline } from '../../hooks/useIsOnline';
 import type { MergedItem } from './types';
 
 function MenuOption({
@@ -17,20 +18,24 @@ function MenuOption({
   primary,
   secondary,
   danger = false,
+  needsConnection = false,
   onClick,
 }: {
   icon: ReactNode;
   primary: string;
   secondary?: string;
   danger?: boolean;
+  needsConnection?: boolean;
   onClick: () => void;
 }) {
+  const isOnline = useIsOnline();
+  const disabled = needsConnection && !isOnline;
   return (
-    <MenuItem onClick={onClick}>
+    <MenuItem onClick={onClick} disabled={disabled}>
       <ListItemIcon>{icon}</ListItemIcon>
       <ListItemText
         primary={primary}
-        secondary={secondary}
+        secondary={disabled ? 'Needs a connection' : secondary}
         sx={danger ? { color: 'error.main' } : undefined}
       />
     </MenuItem>
@@ -57,12 +62,14 @@ export function AddAudioMenu({ anchor, isAdmin, onClose, onUpload, onCreate }: A
         icon={<FileUploadIcon fontSize="small" />}
         primary="Upload Audio"
         secondary="Upload an MP3, WAV, or other audio file"
+        needsConnection
         onClick={pick(onUpload)}
       />
       <MenuOption
         icon={<TextFieldsIcon fontSize="small" />}
         primary="Generate from Text"
         secondary="Enter Polish text to generate audio with transcript"
+        needsConnection
         onClick={pick(() => onCreate('user'))}
       />
       {isAdmin && (
@@ -70,6 +77,7 @@ export function AddAudioMenu({ anchor, isAdmin, onClose, onUpload, onCreate }: A
           icon={<AddIcon fontSize="small" />}
           primary="Create System Audio"
           secondary="Create audio visible to all users"
+          needsConnection
           onClick={pick(() => onCreate('system'))}
         />
       )}
@@ -139,13 +147,19 @@ export function ItemActionsMenu({
         onClick={run(copyTranscript)}
       />
       {canManage && (
-        <MenuOption icon={<EditIcon fontSize="small" />} primary="Rename" onClick={run(onRename)} />
+        <MenuOption
+          icon={<EditIcon fontSize="small" />}
+          primary="Rename"
+          needsConnection
+          onClick={run(onRename)}
+        />
       )}
       {canManage && (
         <MenuOption
           icon={<DeleteIcon fontSize="small" color="error" />}
           primary="Delete"
           danger
+          needsConnection
           onClick={run(onDelete)}
         />
       )}

@@ -15,6 +15,7 @@ import TranslateIcon from '@mui/icons-material/Translate';
 import LibraryBooksIcon from '@mui/icons-material/LibraryBooks';
 import { useTranslationContext } from '../../contexts/TranslationContext';
 import { useCheatSheetContext } from '../../contexts/CheatSheetContext';
+import { useIsOnline } from '../../hooks/useIsOnline';
 import { alpha } from '../../lib/theme';
 import { CHEAT_SHEETS, type CheatSheetKey } from './cheatSheets';
 
@@ -101,6 +102,13 @@ export function BottomMenuBar({ showTranslator = true }: BottomMenuBarProps) {
   const [menuAnchor, setMenuAnchor] = useState<null | HTMLElement>(null);
   const prefersReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
 
+  const isOnline = useIsOnline();
+  const whyNoTranslator = !showTranslator
+    ? 'Sign in to use the translator'
+    : !isOnline
+      ? 'Needs a connection'
+      : null;
+
   const isCheatSheetOpen = activeSheet !== null;
   const menuOpen = Boolean(menuAnchor);
 
@@ -119,15 +127,15 @@ export function BottomMenuBar({ showTranslator = true }: BottomMenuBarProps) {
 
   const translatorButton = (
     <MenuButton
-      onClick={showTranslator ? openTranslator : undefined}
+      onClick={openTranslator}
       aria-label="Open translator"
-      $disabled={!showTranslator}
-      disabled={!showTranslator}
+      $disabled={!!whyNoTranslator}
+      disabled={!!whyNoTranslator}
     >
       <IconWrapper
         className="menu-icon-wrapper"
         $isActive={isTranslatorOpen}
-        $disabled={!showTranslator}
+        $disabled={!!whyNoTranslator}
       >
         <TranslateIcon fontSize="small" />
       </IconWrapper>
@@ -140,12 +148,12 @@ export function BottomMenuBar({ showTranslator = true }: BottomMenuBarProps) {
 
   return (
     <MenuBarContainer>
-      {showTranslator ? (
-        translatorButton
-      ) : (
-        <Tooltip title="Sign in to use the translator" arrow>
+      {whyNoTranslator ? (
+        <Tooltip title={whyNoTranslator} arrow enterTouchDelay={0}>
           <span>{translatorButton}</span>
         </Tooltip>
+      ) : (
+        translatorButton
       )}
 
       <MenuButton

@@ -35,6 +35,7 @@ import { ListeningMiniBar } from '../../../src/components/ListeningMiniBar';
 import { userDb } from '../../../src/lib/offlineDb/userDb';
 import type { AudioItem, AudioQueue, SystemAudioItem } from '../../../src/types/audio';
 import { signInFakeUser } from '../../fakes/firebase';
+import { fetchBesideHost } from '../../fakes/host';
 import { remote } from '../../sync/support/fakeFirestore';
 import { STORAGE_ORIGIN, storageServer } from './firebaseStorage';
 import { callables } from './firebaseFunctions';
@@ -286,7 +287,7 @@ export function setupApp() {
     // Downloads of track blobs for the offline cache fail unless a test says otherwise.
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => Promise.reject(new Error('offline')))
+      fetchBesideHost(async () => Promise.reject(new Error('offline')))
     );
     vi.spyOn(console, 'error').mockImplementation(() => {});
   });

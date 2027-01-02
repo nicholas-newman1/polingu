@@ -25,6 +25,8 @@ import {
 import { srsWrites, type ReviewFixture } from './support/probes';
 import { fsrsCard, inDays } from '../helpers/fsrs';
 import { remote } from '../sync/support/fakeFirestore';
+import { host } from '../fakes/host';
+import { checkConnection } from '../../src/lib/connection';
 import { userDb } from '../../src/lib/offlineDb/userDb';
 import { DEFAULT_LISTENING_SETTINGS, type ListeningSettings } from '../../src/types/listening';
 import type { Sentence, SentenceReviewDataStore } from '../../src/types/sentences';
@@ -679,4 +681,82 @@ describe('listening never changes review progress', () => {
     );
     expect(writes.every((w) => w.includes('/data/listening'))).toBe(true);
   });
+});
+
+// "Recently added" plays x4, x3, x2, x1.
+describe('without a connection', () => {
+  /** Puts these cards' clips on the device; every other one needs the connection. */
+  function saveClips(...ids: string[]) {
+    const saved = new Set(ids.map(clip));
+    vi.stubGlobal('caches', {
+      open: async () => ({ match: async (url: string) => (saved.has(url) ? {} : undefined) }),
+    });
+    for (const id of ['x1', 'x2', 'x3', 'x4'].filter((id) => !ids.includes(id))) {
+      media.failing.add(clip(id));
+    }
+  }
+
+  async function goOffline() {
+    host.answers = false;
+    await act(async () => void (await checkConnection()));
+  }
+
+  const playing = () => listening().currentItem?.id ?? null;
+
+  test('plays the clips on this device and skips the rest', async () => {
+    saveClips('x3', 'x1');
+    await openHub({ ordering: 'recently-added' });
+    await goOffline();
+    await startListening();
+    expect(playing()).toBe('sentence:x3');
+    expect(nowPlaying()).toBe(clip('x3'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await settle();
+    expect(playing()).toBe('sentence:x1');
+  });
+
+  test('ends and says why once nothing that is left can be played', async () => {
+    saveClips('x4');
+    await openHub({ ordering: 'recently-added' });
+    await goOffline();
+    await startListening();
+    expect(playing()).toBe('sentence:x4');
+
+    endClip();
+    wait(1000);
+    await settle();
+    expect(listening().isActive).toBe(false);
+    expect(snackbar).toHaveBeenCalledWith(expect.stringMatching(/^You're offline/), 'info');
+  });
+
+  test('skips a clip that is still being waited for when the connection turns out dead', async () => {
+    saveClips('x3');
+    media.unanswered.add(clip('x4'));
+    await startRecentlyAdded();
+    expect(playing()).toBe('sentence:x4');
+
+    host.answers = false;
+    wait(4000);
+    await settle();
+    expect(playing()).toBe('sentence:x3');
+  });
+
+  test('does not move on by itself after a pause', async () => {
+    saveClips('x3');
+    media.unanswered.add(clip('x4'));
+    await startRecentlyAdded();
+    act(() => listening().pause());
+    await goOffline();
+    await settle();
+    expect(playing()).toBe('sentence:x4');
+    expect(listening().isPlaying).toBe(false);
+  });
+});
+
+test('a clip that cannot be loaded is skipped online too', async () => {
+  media.failing.add(clip('x4'));
+  await startRecentlyAdded();
+  expect(listening().currentItem?.id).toBe('sentence:x3');
+  expect(snackbar).not.toHaveBeenCalled();
 });

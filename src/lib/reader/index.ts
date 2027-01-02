@@ -5,6 +5,7 @@ export {
   getBookDownloadUrl,
   getBookTextContent,
   getReadingProgress,
+  getSavedBookIds,
   getStorageUsage,
   saveReadingProgress,
   subscribeToBooksUpdates,

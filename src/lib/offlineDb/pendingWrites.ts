@@ -1,4 +1,5 @@
 import type { Table } from 'dexie';
+import { isConnectionError, overConnection } from '../connection';
 
 /**
  * userData key prefix marking a review collection reset done offline that still
@@ -58,7 +59,8 @@ export async function removeIfUnchanged<T extends PendingRow>(
 
 /**
  * Uploads the pending rows under `keys` one at a time, and returns how many reached the
- * server. A row that fails stays pending for the next sync.
+ * server. A row that fails stays pending for the next sync, as do all those after it once
+ * the connection is gone.
  *
  * Each row is read when its turn comes. It may have been saved again, deleted or uploaded
  * while the ones before it were uploading, and sending an older copy would undo that.
@@ -73,9 +75,10 @@ export async function uploadPendingRows<T extends PendingRow>(
     const row = await table.get(key);
     if (row?.pendingSync !== 1) continue;
     try {
-      await upload(row);
+      await overConnection(() => upload(row));
       uploaded++;
     } catch (e) {
+      if (isConnectionError(e)) break;
       console.error(`Failed to sync pending ${key}:`, e);
     }
   }

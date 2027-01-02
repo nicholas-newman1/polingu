@@ -118,10 +118,11 @@ describe('saving while offline', () => {
     signIn(UID);
     network.serverUnreachable();
 
-    await expect(saveUserData('appSettings', { autoPlayAudio: true })).rejects.toThrow();
+    await saveUserData('appSettings', { autoPlayAudio: true });
     expect(await loadUserData('appSettings', null)).toEqual({ autoPlayAudio: true });
+    expect(console.error).not.toHaveBeenCalled();
 
-    network.goOnline();
+    await network.reconnect();
     expect(await syncAllPendingToFirestore()).toBe(1);
     expect(remote.get(settingsPath)).toEqual({ autoPlayAudio: true });
   });
@@ -176,7 +177,7 @@ describe('draining pending changes', () => {
 
     expect(await syncAllPendingToFirestore()).toBe(0);
 
-    network.goOnline();
+    await network.reconnect();
     expect(await syncAllPendingToFirestore()).toBe(1);
     expect(remote.get(settingsPath)).toEqual({ autoPlayAudio: true });
   });
@@ -481,13 +482,11 @@ describe('daily session counters across devices', () => {
   });
 
   // The SDK never settles a transaction whose token refresh fails, so it must not start.
-  test('a session save fails, and is retried later, when the sign-in token cannot be refreshed', async () => {
+  test('a session save waits for the next sync when the sign-in token cannot be refreshed', async () => {
     signIn(UID);
     failTokenRefresh();
 
-    await expect(
-      saveUserData('vocabularyReviewSession-pl-en', session('2026-11-26', [1], [1]))
-    ).rejects.toMatchObject({ code: 'auth/network-request-failed' });
+    await saveUserData('vocabularyReviewSession-pl-en', session('2026-11-26', [1], [1]));
     expect(remote.callsTo('runTransaction')).toEqual([]);
 
     restoreTokenRefresh();

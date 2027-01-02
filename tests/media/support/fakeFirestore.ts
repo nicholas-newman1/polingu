@@ -89,7 +89,7 @@ function onDocumentSnapshot(
   let lastDelivered: string | undefined;
   return base.onSnapshot(
     parentOf(ref.path),
-    (snapshot) => {
+    (snapshot: base.QuerySnapshot) => {
       const data: Data | undefined = snapshot.docs.find((d) => d.id === ref.id)?.data();
       const state = JSON.stringify(data ?? null);
       // Writes to sibling documents also reach the collection listener; skip them.
@@ -109,9 +109,9 @@ function onDocumentSnapshot(
 
 export function onSnapshot(
   target: base.DocumentReference | base.CollectionReference | Query,
-  onNext: (snapshot: never) => void,
-  onError?: (error: Error) => void
+  ...args: base.ListenArgs
 ): () => void {
+  const { onNext, onError } = base.listenCallbacks(args);
   if (target.type === 'document') {
     return onDocumentSnapshot(target, onNext as (s: base.DocumentSnapshot) => void, onError);
   }

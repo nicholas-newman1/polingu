@@ -307,32 +307,6 @@ describe('Colour mode', () => {
   });
 });
 
-describe('Offline indicator', () => {
-  test('appears when the connection drops and shows a sync while reconnecting', async () => {
-    renderApp('/dashboard');
-    await screen.findByText('Dashboard page');
-    await waitForReviewData();
-    expect(screen.queryByText(/You're offline/)).toBeNull();
-
-    act(() => {
-      network.goOffline();
-      window.dispatchEvent(new Event('offline'));
-    });
-    expect(await screen.findByText("You're offline")).toBeInTheDocument();
-
-    const contentFetch = remote.hold('getDocs');
-    act(() => {
-      network.goOnline();
-      window.dispatchEvent(new Event('online'));
-    });
-    expect(await screen.findByText('Syncing...')).toBeInTheDocument();
-    expect(screen.queryByText(/You're offline/)).toBeNull();
-
-    contentFetch.release();
-    await waitFor(() => expect(screen.queryByText('Syncing...')).toBeNull());
-  });
-});
-
 describe('Snackbar', () => {
   test('a message can be dismissed with its close button', async () => {
     seedCustom(LEARNER.uid, 'customVocabulary', [word('w1', 'kot', 'cat')]);

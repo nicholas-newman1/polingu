@@ -1,12 +1,12 @@
-import { Box, Card, Typography } from '@mui/material';
+import { Box, Card, CardActionArea, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
+import { useIsOnline } from '../../../hooks/useIsOnline';
 import { styled } from '../../../lib/styled';
 
 const UploadCard = styled(Card)(({ theme }) => ({
   border: `2px dashed ${theme.palette.divider}`,
   backgroundColor: 'transparent',
-  cursor: 'pointer',
-  '&:hover': {
+  '&:hover:not(:has(.Mui-disabled))': {
     borderColor: theme.palette.primary.main,
     backgroundColor: theme.palette.action.hover,
   },
@@ -30,15 +30,22 @@ interface AddBookCardProps {
 }
 
 export function AddBookCard({ onClick }: AddBookCardProps) {
+  const isOnline = useIsOnline();
   return (
-    <UploadCard onClick={onClick}>
-      <UploadContent>
-        <AddIcon sx={{ fontSize: 40 }} />
-        <Typography variant="body2">Add Book</Typography>
-        <Typography variant="caption" color="text.disabled">
-          PDF or paste text
-        </Typography>
-      </UploadContent>
+    <UploadCard>
+      <CardActionArea
+        onClick={onClick}
+        disabled={!isOnline}
+        sx={{ height: '100%', opacity: isOnline ? 1 : 0.5 }}
+      >
+        <UploadContent>
+          <AddIcon sx={{ fontSize: 40 }} />
+          <Typography variant="body2">Add Book</Typography>
+          <Typography variant="caption" color="text.disabled">
+            {isOnline ? 'PDF or paste text' : 'Needs a connection'}
+          </Typography>
+        </UploadContent>
+      </CardActionArea>
     </UploadCard>
   );
 }

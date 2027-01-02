@@ -10,6 +10,7 @@ import {
 } from '@mui/material';
 import { useSaveError } from '../../hooks/useSaveError';
 import { useSyncProps } from '../../hooks/useSyncProps';
+import { NeedsConnection } from '../../components/NeedsConnection';
 
 interface EditTranscriptSegmentDialogProps {
   open: boolean;
@@ -69,13 +70,15 @@ export function EditTranscriptSegmentDialog({
         <Button onClick={onClose} disabled={saving} data-qa="edit-transcript-cancel">
           Cancel
         </Button>
-        <Button
-          onClick={handleSave}
-          disabled={saving || !draftText.trim()}
-          data-qa="edit-transcript-save"
-        >
-          {saving ? 'Saving...' : 'Save'}
-        </Button>
+        <NeedsConnection>
+          <Button
+            onClick={handleSave}
+            disabled={saving || !draftText.trim()}
+            data-qa="edit-transcript-save"
+          >
+            {saving ? 'Saving...' : 'Save'}
+          </Button>
+        </NeedsConnection>
       </DialogActions>
     </Dialog>
   );

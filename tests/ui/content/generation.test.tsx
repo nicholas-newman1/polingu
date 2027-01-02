@@ -304,11 +304,14 @@ describe('Sentences suggested while reviewing vocabulary', () => {
     await act(quiesce);
   }
 
-  async function saveSuggestion() {
+  async function acceptSuggestion() {
     fireEvent.click(await screen.findByRole('button', { name: 'Generate sentences' }));
     const dialog = await findDialog('Suggest Example Sentences');
     fireEvent.click(await within(dialog).findByRole('button', { name: 'Accept Selected (1)' }));
-    await press(within(dialog).getByRole('button', { name: 'Save' }));
+  }
+
+  async function saveSuggestion() {
+    await press(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' }));
     await waitForDialogsToClose();
     await act(quiesce);
   }
@@ -325,6 +328,7 @@ describe('Sentences suggested while reviewing vocabulary', () => {
       remote.seed(path, { ...data, examples: [elsewhere] });
       await quiesce();
     });
+    await acceptSuggestion();
     await saveSuggestion();
 
     expect(remote.get(path)?.examples).toEqual([elsewhere, suggested]);
@@ -336,6 +340,7 @@ describe('Sentences suggested while reviewing vocabulary', () => {
 
   test('an own word’s sentence saved offline is uploaded later', async () => {
     await openCard(ownPath, own);
+    await acceptSuggestion();
     network.goOffline();
     await saveSuggestion();
     expect(remote.get(ownPath)?.examples).toBeUndefined();

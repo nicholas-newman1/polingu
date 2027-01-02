@@ -410,7 +410,7 @@ describe('review registry (all eight collections)', () => {
     network.serverUnreachable();
     await refreshAllReviewCardsFromFirestore();
 
-    network.goOnline();
+    await network.reconnect();
     seedEveryCollection('registry-5', 'y');
     await refreshAllReviewCardsFromFirestore();
 

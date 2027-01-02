@@ -1,17 +1,15 @@
-import { httpsCallable } from 'firebase/functions';
+import { callable } from './callable';
+import { OfflineError } from './connection';
 import { functions } from './firebase';
 
 /** Admin only: deletes the learner with this email or uid, and everything stored for them. */
 export async function deleteAccountFor(account: string): Promise<void> {
-  await httpsCallable<{ account: string }, { uid: string }>(
-    functions,
-    'deleteAccount'
-  )({ account });
+  await callable<{ account: string }, { uid: string }>(functions, 'deleteAccount')({ account });
 }
 
 /** Admin only: saves a JSON copy of everything stored for the learner as a download. */
 export async function downloadAccountDataFor(account: string): Promise<void> {
-  const { data } = await httpsCallable<{ account: string }, { exportedAt: string; userId: string }>(
+  const { data } = await callable<{ account: string }, { exportedAt: string; userId: string }>(
     functions,
     'exportAccountData'
   )({ account });
@@ -27,6 +25,7 @@ export async function downloadAccountDataFor(account: string): Promise<void> {
 
 /** The server's reason for a refusal the admin can act on, else `fallback`. */
 export function accountErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof OfflineError) return error.message;
   const { code, message } = error as { code?: string; message?: string };
   const explained = [
     'functions/not-found',

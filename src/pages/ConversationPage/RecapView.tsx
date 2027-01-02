@@ -5,6 +5,7 @@ import { useConversation } from '../../contexts/ConversationContext';
 import { recentHistory } from '../../lib/conversation';
 import type { ConversationTopic } from '../../lib/conversationState';
 import type { Correction } from '../../types/conversation';
+import { NeedsConnection } from '../../components/NeedsConnection';
 import { LearnerBubble, LineToLearn, PartnerBubble } from './Bubbles';
 import { SaveSentenceButton } from './SaveSentenceButton';
 
@@ -124,9 +125,11 @@ export function RecapView({ topic }: { topic: ConversationTopic }) {
       )}
 
       <Stack direction="row" useFlexGap flexWrap="wrap" gap={1}>
-        <Button variant="contained" onClick={() => start(topic)}>
-          Same situation again
-        </Button>
+        <NeedsConnection>
+          <Button variant="contained" onClick={() => start(topic)}>
+            Same situation again
+          </Button>
+        </NeedsConnection>
         <Button variant="outlined" onClick={reset}>
           New conversation
         </Button>

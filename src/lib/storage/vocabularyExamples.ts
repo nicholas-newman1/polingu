@@ -1,6 +1,7 @@
-import { doc, updateDoc } from 'firebase/firestore';
+import { doc, updateDoc, type Transaction } from 'firebase/firestore';
 import { db } from '../firebase';
 import { getCurrentUserId } from '../cachedAuth';
+import { overConnection } from '../connection';
 import { contentDb } from '../offlineDb/contentDb';
 import { customVocabularyStorage } from './customVocabulary';
 import { runUserTransaction } from './runUserTransaction';
@@ -38,8 +39,8 @@ export async function addVocabularyExamples(
   word: VocabularyWord,
   added: ExampleSentence[]
 ): Promise<ExampleSentence[]> {
-  const ref = await syncedWordRef(word);
-  const examples = await runUserTransaction(async (tx) => {
+  const ref = await overConnection(() => syncedWordRef(word));
+  const save = async (tx: Transaction) => {
     const snapshot = await tx.get(ref);
     if (!snapshot.exists()) throw new Error(`${ref.path} no longer exists`);
     const current = (snapshot.data().examples ?? []) as ExampleSentence[];
@@ -47,7 +48,8 @@ export async function addVocabularyExamples(
     const next = [...current, ...added.filter((ex) => !known.has(ex.polish.trim()))];
     tx.update(ref, { examples: next });
     return next;
-  });
+  };
+  const examples = await overConnection(() => runUserTransaction(save));
   await cacheChanges(word, { examples });
   return examples;
 }
@@ -57,7 +59,7 @@ export async function setExamplesSkipped(
   word: VocabularyWord,
   examplesSkipped: boolean
 ): Promise<void> {
-  await updateDoc(await syncedWordRef(word), { examplesSkipped });
+  await overConnection(async () => updateDoc(await syncedWordRef(word), { examplesSkipped }));
   await cacheChanges(word, { examplesSkipped });
 }
 

@@ -1,5 +1,6 @@
 import { doc, updateDoc } from 'firebase/firestore';
-import { httpsCallable } from 'firebase/functions';
+import { callable } from '../callable';
+import { overConnection } from '../connection';
 import { db, functions } from '../firebase';
 import { getCurrentUserId } from '../cachedAuth';
 import { cachedCollection } from '../media/cachedCollection';
@@ -23,7 +24,7 @@ export const subscribeToAudioItem = audioItems.subscribeOne;
 export const getAudioDownloadUrl = getStorageDownloadUrl;
 
 export async function deleteUserAudio(audioId: string): Promise<void> {
-  const deleteFn = httpsCallable<{ audioId: string }, { success: boolean }>(
+  const deleteFn = callable<{ audioId: string }, { success: boolean }>(
     functions,
     'deleteUserAudio'
   );
@@ -32,7 +33,7 @@ export async function deleteUserAudio(audioId: string): Promise<void> {
 }
 
 export async function createUserAudio(data: { title: string; text: string }): Promise<string> {
-  const createFn = httpsCallable<{ title: string; text: string }, { id: string }>(
+  const createFn = callable<{ title: string; text: string }, { id: string }>(
     functions,
     'createUserAudio'
   );
@@ -49,5 +50,5 @@ export async function updateUserAudio(audioId: string, updates: { title?: string
   const cleanUpdates: Record<string, string> = {};
   if (updates.title !== undefined) cleanUpdates.title = updates.title.trim();
 
-  await updateDoc(audioRef, cleanUpdates);
+  await overConnection(() => updateDoc(audioRef, cleanUpdates));
 }

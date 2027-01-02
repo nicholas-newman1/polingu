@@ -9,10 +9,15 @@ import {
   subscribeToBooksUpdates,
   getStorageUsage,
   getReadingProgress,
+  getSavedBookIds,
 } from '../../lib/reader';
 import { subscribeCachedThenLive } from '../../lib/media/cachedCollection';
 import type { Book, ReadingProgress } from '../../types/reader';
 import type { UploadProgress } from '../../lib/media/storageFiles';
+import { formatBytes } from '../../lib/utils/formatBytes';
+import { useIsOnline } from '../../hooks/useIsOnline';
+import { useOpensOffline } from '../../hooks/useOpensOffline';
+import { OfflineError } from '../../lib/connection';
 import { AddBookDialog } from './components/AddBookDialog';
 import { EditBookDialog } from './components/EditBookDialog';
 import { DeleteBookDialog } from './components/DeleteBookDialog';
@@ -61,13 +66,6 @@ const EmptyState = styled(Box)(({ theme }) => ({
   color: theme.palette.text.secondary,
 }));
 
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
-}
-
 /** Remounts the library for each account, so one account's books never show under another. */
 export function LibraryPage() {
   const { user } = useAuthContext();
@@ -88,6 +86,8 @@ function Library({ userId }: { userId: string | null }) {
   const [progressMap, setProgressMap] = useState<Record<string, ReadingProgress>>({});
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const { showSnackbar } = useSnackbar();
+  const isOnline = useIsOnline();
+  const opensOffline = useOpensOffline(getSavedBookIds);
 
   const handleUploadError = useCallback(
     (message: string) => showSnackbar(message, 'error'),
@@ -105,24 +105,27 @@ function Library({ userId }: { userId: string | null }) {
 
   useEffect(() => {
     if (!userId) return;
-    let cancelled = false;
-
-    const unsubscribe = subscribeCachedThenLive(getCachedBooks, subscribeToBooksUpdates, (next) => {
+    return subscribeCachedThenLive(getCachedBooks, subscribeToBooksUpdates, (next) => {
       setBooks(next);
       setLoading(false);
     });
+  }, [userId]);
 
-    getStorageUsage()
-      .then((usage) => {
+  useEffect(() => {
+    if (!userId || !isOnline) return;
+    let cancelled = false;
+    getStorageUsage().then(
+      (usage) => {
         if (!cancelled) setStorageUsage(usage);
-      })
-      .catch((err) => console.error('Failed to load storage usage:', err));
-
+      },
+      (err) => {
+        if (!(err instanceof OfflineError)) console.error('Failed to load storage usage:', err);
+      }
+    );
     return () => {
       cancelled = true;
-      unsubscribe();
     };
-  }, [userId]);
+  }, [userId, isOnline]);
 
   useEffect(() => {
     const loadProgress = async () => {
@@ -203,6 +206,7 @@ function Library({ userId }: { userId: string | null }) {
         <ReadyBookCards
           books={sortedReadyBooks}
           progressMap={progressMap}
+          canOpen={(book) => opensOffline(book.id)}
           onMenuClick={handleBookMenuClick}
         />
       </BooksGrid>

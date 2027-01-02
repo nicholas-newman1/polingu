@@ -1,10 +1,11 @@
 import { doc, onSnapshot } from 'firebase/firestore';
 import { getDownloadURL, ref, uploadBytesResumable } from 'firebase/storage';
 import { db, storage } from '../firebase';
+import { checkConnection, isOnline, OfflineError, overConnection } from '../connection';
 import type { FirestorePath } from './cachedCollection';
 
 export async function getStorageDownloadUrl(storagePath: string): Promise<string> {
-  return getDownloadURL(ref(storage, storagePath));
+  return overConnection(() => getDownloadURL(ref(storage, storagePath)));
 }
 
 export interface UploadProgress {
@@ -37,6 +38,8 @@ export function uploadPendingAndAwait({
   timeoutMs,
   onProgress,
 }: PendingUploadOptions): Promise<string> {
+  if (!isOnline()) return Promise.reject(new OfflineError());
+
   const id = crypto.randomUUID();
   const uploadTask = uploadBytesResumable(
     ref(storage, `${pendingFolder}/${id}/${file.name}`),
@@ -51,9 +54,10 @@ export function uploadPendingAndAwait({
         const percent = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
         onProgress({ status: 'uploading', uploadPercent: percent });
       },
-      (error) => {
-        onProgress({ status: 'error', error: error.message });
-        reject(error);
+      async (error) => {
+        const reason = (await checkConnection()) ? error : new OfflineError({ cause: error });
+        onProgress({ status: 'error', error: reason.message });
+        reject(reason);
       },
       () => {
         onProgress({ status: 'processing' });

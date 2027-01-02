@@ -13,6 +13,7 @@ import { useGeneratedExamples } from '../hooks/useGeneratedExamples';
 import { useOptimisticModalSave, type ModalSaveResult } from '../hooks/useOptimisticModalSave';
 import { ExampleRowsEditor } from './ExampleRowsEditor';
 import { GeneratedExampleOptions } from './GeneratedExampleOptions';
+import { NeedsConnection } from './NeedsConnection';
 import type { ExampleSentence, VocabularyWord } from '../types/vocabulary';
 
 const SUGGESTION_CAP = 3;
@@ -53,15 +54,17 @@ function AddManuallyButton({ onClick }: { onClick: () => void }) {
 
 function RegenerateButton({ onClick }: { onClick: () => void }) {
   return (
-    <Button
-      size="small"
-      variant="outlined"
-      startIcon={<RefreshIcon />}
-      onClick={onClick}
-      data-qa="suggest-vocabulary-examples-regenerate"
-    >
-      Regenerate
-    </Button>
+    <NeedsConnection>
+      <Button
+        size="small"
+        variant="outlined"
+        startIcon={<RefreshIcon />}
+        onClick={onClick}
+        data-qa="suggest-vocabulary-examples-regenerate"
+      >
+        Regenerate
+      </Button>
+    </NeedsConnection>
   );
 }
 
@@ -97,15 +100,17 @@ function SuggestionsBody({
           {suggestions.error}
         </Typography>
         <ButtonRow>
-          <Button
-            size="small"
-            variant="outlined"
-            startIcon={<RefreshIcon />}
-            onClick={onFetch}
-            data-qa="suggest-vocabulary-examples-retry"
-          >
-            Try again
-          </Button>
+          <NeedsConnection>
+            <Button
+              size="small"
+              variant="outlined"
+              startIcon={<RefreshIcon />}
+              onClick={onFetch}
+              data-qa="suggest-vocabulary-examples-retry"
+            >
+              Try again
+            </Button>
+          </NeedsConnection>
           <AddManuallyButton onClick={onAddManually} />
         </ButtonRow>
       </MessageBlock>
@@ -154,15 +159,17 @@ function SuggestionsBody({
         No suggestions to show.
       </Typography>
       <ButtonRow>
-        <Button
-          size="small"
-          variant="outlined"
-          startIcon={<AutoAwesomeIcon />}
-          onClick={onFetch}
-          data-qa="suggest-vocabulary-examples-generate"
-        >
-          Generate suggestions
-        </Button>
+        <NeedsConnection>
+          <Button
+            size="small"
+            variant="outlined"
+            startIcon={<AutoAwesomeIcon />}
+            onClick={onFetch}
+            data-qa="suggest-vocabulary-examples-generate"
+          >
+            Generate suggestions
+          </Button>
+        </NeedsConnection>
         <AddManuallyButton onClick={onAddManually} />
       </ButtonRow>
     </MessageBlock>

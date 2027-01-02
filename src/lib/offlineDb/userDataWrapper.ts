@@ -12,6 +12,7 @@ import { deleteDoc, doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { userDb } from './userDb';
 import { getCurrentUserId } from '../cachedAuth';
+import { isConnectionError, isOnline, overConnection, sendOrLeaveQueued } from '../connection';
 import { REVIEW_SESSION_DOC_PATHS, REVIEW_SETTINGS_DOC_PATHS } from '../storage/reviewDeckDocs';
 import { stripUndefinedDeep } from '../storage/firestoreUtils';
 import { runUserTransaction } from '../storage/runUserTransaction';
@@ -99,9 +100,9 @@ async function pushRow(userId: string, key: string, written: WrittenRow & { dele
 
 /**
  * 1. Save to IndexedDB immediately (works offline)
- * 2. Await Firestore write when online so callers know the server has it
- *    before we move on. If offline or if the write fails, the record stays
- *    flagged pendingSync=1 and will be retried by syncAllPendingToFirestore.
+ * 2. Await the Firestore write, so callers hear if the server refuses it.
+ *    Without a connection, or if the write fails, the record stays flagged
+ *    pendingSync=1 and will be retried by syncAllPendingToFirestore.
  */
 export async function saveUserData<T>(docPath: string, data: T): Promise<void> {
   const userId = getCurrentUserId();
@@ -116,10 +117,8 @@ export async function saveUserData<T>(docPath: string, data: T): Promise<void> {
   };
   await userDb.userData.put(record);
 
-  if (!navigator.onLine) return;
-
   try {
-    await pushRow(userId, docPath, record);
+    await sendOrLeaveQueued(() => pushRow(userId, docPath, record));
   } catch (e) {
     console.error(`Failed to sync ${docPath} to Firestore:`, e);
     throw e;
@@ -138,10 +137,8 @@ export async function deleteUserData(docPath: string): Promise<void> {
   const record = { key: docPath, data: null, lastModified: Date.now(), pendingSync: 1, deleted: 1 };
   await userDb.userData.put(record);
 
-  if (!navigator.onLine) return;
-
   try {
-    await pushRow(userId, docPath, record);
+    await sendOrLeaveQueued(() => pushRow(userId, docPath, record));
   } catch (e) {
     console.error(`Failed to delete ${docPath} from Firestore:`, e);
     throw e;
@@ -166,10 +163,10 @@ export async function loadUserData<T>(
     return deserialize ? deserialize(localRecord.data) : (localRecord.data as T);
   }
 
-  if (navigator.onLine) {
+  if (isOnline()) {
     try {
       const docRef = doc(db, 'users', userId, 'data', docPath);
-      const docSnap = await getDoc(docRef);
+      const docSnap = await overConnection(() => getDoc(docRef));
       const rawData = docSnap.exists() ? docSnap.data() : defaultValue;
       await userDb.userData.put({
         key: docPath,
@@ -179,7 +176,7 @@ export async function loadUserData<T>(
       });
       return deserialize ? deserialize(rawData) : (rawData as T);
     } catch (e) {
-      console.error(`Failed to load ${docPath} from Firestore:`, e);
+      if (!isConnectionError(e)) console.error(`Failed to load ${docPath} from Firestore:`, e);
     }
   }
 
@@ -192,7 +189,7 @@ export async function loadUserData<T>(
  */
 export async function refreshAllUserDataFromFirestore(): Promise<void> {
   const userId = getCurrentUserId();
-  if (!userId || !navigator.onLine) return;
+  if (!userId || !isOnline()) return;
 
   const allRecords = await userDb.userData.toArray();
   const userRecords = allRecords.filter(
@@ -204,7 +201,8 @@ export async function refreshAllUserDataFromFirestore(): Promise<void> {
       try {
         const docRef = doc(db, 'users', userId, 'data', record.key);
         const docSnap = await getDoc(docRef);
-        if (!docSnap.exists()) return;
+        // Without the server Firestore answers with its own copy, which can be older than this one.
+        if (!docSnap.exists() || docSnap.metadata.fromCache) return;
         // Leave the row alone if it was saved while the fetch was in flight.
         await userDb.transaction('rw', userDb.userData, async () => {
           const current = await userDb.userData.get(record.key);

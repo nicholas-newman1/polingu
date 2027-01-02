@@ -15,7 +15,6 @@ import { SignIn } from './components/SignIn';
 import { Layout } from './components/Layout';
 import { AppSnackbar } from './components/AppSnackbar';
 import { PwaUpdatePrompt } from './components/PwaUpdatePrompt';
-import { OfflineIndicator } from './components/OfflineIndicator';
 import { DashboardPage } from './pages/DashboardPage';
 import { DeclensionPage } from './pages/DeclensionPage';
 import { SentencesPage } from './pages/SentencesPage';
@@ -38,8 +37,10 @@ import { AudioPlayerProvider } from './contexts/AudioPlayerContext';
 import { ListeningProvider } from './contexts/ListeningContext';
 import { ListeningHubPage } from './pages/ListeningHubPage';
 import { ListeningPlayerPage } from './pages/ListeningPlayerPage';
+import { checkConnection } from './lib/connection';
 import { setUpDevMute } from './lib/devMute';
 import { reloadOnStaleBuild, rootErrorOptions, startErrorReporting } from './lib/errorReporting';
+import { keepFirestoreInformed } from './lib/firestoreConnection';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 import {
   ReaderPage,
@@ -53,6 +54,8 @@ import { TermsPage } from './pages/legal/TermsPage';
 if (import.meta.env.DEV) setUpDevMute();
 startErrorReporting();
 reloadOnStaleBuild();
+keepFirestoreInformed();
+void checkConnection();
 
 createRoot(document.getElementById('root')!, rootErrorOptions).render(
   <StrictMode>
@@ -176,7 +179,6 @@ createRoot(document.getElementById('root')!, rootErrorOptions).render(
             </AuthProvider>
             <AppSnackbar />
             <PwaUpdatePrompt />
-            <OfflineIndicator />
           </SnackbarProvider>
         </AppErrorBoundary>
       </ThemedApp>

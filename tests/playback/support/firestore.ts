@@ -56,11 +56,8 @@ function sortSnapshot(snapshot: QuerySnapshot, orders: OrderBy[]): QuerySnapshot
 
 type Listenable = CollectionReference | DocumentReference | Query;
 
-export function onSnapshot(
-  ref: Listenable,
-  onNext: (snapshot: never) => void,
-  onError?: (error: Error) => void
-): () => void {
+export function onSnapshot(ref: Listenable, ...args: base.ListenArgs): () => void {
+  const { onNext, onError } = base.listenCallbacks(args);
   if (ref.type === 'query') {
     return base.onSnapshot(
       ref.collection,

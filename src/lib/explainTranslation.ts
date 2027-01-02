@@ -1,4 +1,4 @@
-import { httpsCallable } from 'firebase/functions';
+import { callable } from './callable';
 import { functions } from './firebase';
 import { fitContext, TranslationNoticeError } from './translate';
 import type { NounGender, PartOfSpeech } from '../types/vocabulary';
@@ -75,7 +75,7 @@ interface ExplainRequest {
   context?: string;
 }
 
-const explainFn = httpsCallable<ExplainRequest, { explanation: Explanation }>(
+const explainFn = callable<ExplainRequest, { explanation: Explanation }>(
   functions,
   'explainTranslation'
 );

@@ -1,4 +1,5 @@
-import { getFunctions, httpsCallable } from 'firebase/functions';
+import { getFunctions } from 'firebase/functions';
+import { callable } from './callable';
 import { app } from './firebase';
 import type { CEFRLevel } from '../types/sentences';
 
@@ -22,7 +23,7 @@ export interface GenerateSentencesResponse {
   sentences: GeneratedSentence[];
 }
 
-const generateSentencesFn = httpsCallable<GenerateSentencesRequest, GenerateSentencesResponse>(
+const generateSentencesFn = callable<GenerateSentencesRequest, GenerateSentencesResponse>(
   functions,
   'generateSentences'
 );
@@ -58,7 +59,7 @@ export interface CurriculumDiscoveryResponse {
   suggestions: CurriculumSuggestion[];
 }
 
-const discoverCurriculumFn = httpsCallable<CurriculumDiscoveryRequest, CurriculumDiscoveryResponse>(
+const discoverCurriculumFn = callable<CurriculumDiscoveryRequest, CurriculumDiscoveryResponse>(
   functions,
   'discoverCurriculum'
 );

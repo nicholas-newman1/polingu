@@ -1,6 +1,7 @@
 import { collection, doc, onSnapshot, orderBy, query } from 'firebase/firestore';
 import { db } from '../firebase';
 import { userDb } from '../offlineDb/userDb';
+import { onServerSnapshot } from '../storage/onServerSnapshot';
 
 export type FirestorePath = [string, ...string[]];
 
@@ -40,7 +41,7 @@ export function cachedCollection<T>({
     const segments = path();
     if (!segments) return () => {};
 
-    return onSnapshot(
+    return onServerSnapshot(
       query(collection(db, ...segments), orderBy(newestFirstBy, 'desc')),
       (snapshot) => {
         const items = snapshot.docs.map((d) => d.data() as T);

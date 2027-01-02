@@ -5,6 +5,7 @@ import { styled } from '../lib/styled';
 import { alpha } from '../lib/theme';
 import { useReviewDataLoading } from '../hooks/useReviewData';
 import { useProgressStats } from '../hooks/useProgressStats';
+import { useIsOnline } from '../hooks/useIsOnline';
 import { FeatureCard } from '../components/FeatureCard';
 import { ProgressStats } from '../components/ProgressStats';
 import { ReviewCountBadge } from '../components/ReviewCountBadge';
@@ -95,6 +96,7 @@ const MobileRow = styled(ButtonBase)<{ $color: string }>(({ theme, $color }) => 
     backgroundColor: theme.palette.action.hover,
     transform: 'scale(0.99)',
   },
+  '&.Mui-disabled': { opacity: 0.5 },
 }));
 
 const MobileIconBox = styled(Box)<{ $color: string }>(({ $color }) => ({
@@ -130,15 +132,22 @@ export function DashboardPage() {
   const progressStats = useProgressStats();
   const { settings } = useAppSettings();
   const { isAdmin } = useAuthContext();
+  const isOnline = useIsOnline();
   const orderedItems = getOrderedDashboardItems(settings.dashboardOrder);
 
   const renderItem = (item: DashboardNavItem) => {
     const color = theme.palette[item.colorKey].main;
     const stats = item.kind === 'feature' ? progressStats[item.statsKey] : undefined;
+    const disabled = item.kind === 'extra' && !!item.needsConnection && !isOnline;
 
     if (isMobile) {
       return (
-        <MobileRow key={item.path} $color={color} onClick={() => navigate(item.path)}>
+        <MobileRow
+          key={item.path}
+          $color={color}
+          onClick={() => navigate(item.path)}
+          disabled={disabled}
+        >
           <MobileIconBox $color={color}>
             <item.icon sx={{ fontSize: 21 }} />
           </MobileIconBox>
@@ -167,7 +176,7 @@ export function DashboardPage() {
                 component="div"
                 sx={{ fontSize: '0.78rem', lineHeight: 1.35 }}
               >
-                {item.description}
+                {disabled ? 'Needs a connection' : item.description}
               </Typography>
             )}
           </MobileRowContent>
@@ -185,9 +194,10 @@ export function DashboardPage() {
         color={color}
         icon={<item.icon sx={{ fontSize: 28 }} />}
         title={item.label}
-        description={item.fullDescription}
+        description={disabled ? 'Needs a connection' : item.fullDescription}
         badge={stats && <ReviewCountBadge count={stats.due} loading={loading} />}
         onClick={() => navigate(item.path)}
+        disabled={disabled}
       >
         {stats && (
           <ProgressStats

@@ -18,6 +18,7 @@ import {
   uploadPendingRows,
 } from '../offlineDb/pendingWrites';
 import { getCurrentUserId } from '../cachedAuth';
+import { isConnectionError, isOnline, overConnection, sendOrLeaveQueued } from '../connection';
 import { stripUndefinedDeep } from './firestoreUtils';
 import { runUserTransaction } from './runUserTransaction';
 import type { Card as FSRSCard } from 'ts-fsrs';
@@ -125,7 +126,7 @@ export function createReviewSubcollectionStorage<TCard extends ReviewCardData>(
     const cached = await readCachedCardEntries<TCard>(collectionName);
     if (Object.keys(cached).length > 0) return cached;
 
-    if (!navigator.onLine) return cached;
+    if (!isOnline()) return cached;
 
     try {
       await refreshFromFirestore();
@@ -134,10 +135,13 @@ export function createReviewSubcollectionStorage<TCard extends ReviewCardData>(
       // whatever the Firestore SDK has. There is no local data to clobber here.
       try {
         const startedAt = Date.now();
-        const snapshot = await getDocs(collection(db, 'users', userId, collectionName));
+        const snapshot = await overConnection(() =>
+          getDocs(collection(db, 'users', userId, collectionName))
+        );
         await applySnapshot(snapshot, startedAt);
       } catch (e) {
-        console.error(`Failed to load ${collectionName} from Firestore:`, e);
+        if (!isConnectionError(e))
+          console.error(`Failed to load ${collectionName} from Firestore:`, e);
         return cached;
       }
     }
@@ -194,13 +198,15 @@ export function createReviewSubcollectionStorage<TCard extends ReviewCardData>(
    */
   async function refreshFromFirestore(): Promise<void> {
     const userId = getCurrentUserId();
-    if (!userId || !navigator.onLine) return;
+    if (!userId || !isOnline()) return;
     // The server still holds the cards a queued reset will delete; applying
     // them now would bring the reset progress back.
     if (await userDb.userData.get(pendingClearKey)) return;
 
     const startedAt = Date.now();
-    const snapshot = await getDocsFromServer(collection(db, 'users', userId, collectionName));
+    const snapshot = await overConnection(() =>
+      getDocsFromServer(collection(db, 'users', userId, collectionName))
+    );
     if (snapshot.metadata.fromCache) return;
 
     await applySnapshot(snapshot, startedAt);
@@ -218,11 +224,12 @@ export function createReviewSubcollectionStorage<TCard extends ReviewCardData>(
    */
   async function syncPendingCards(): Promise<void> {
     const userId = getCurrentUserId();
-    if (!userId || !navigator.onLine) return;
+    if (!userId || !isOnline()) return;
 
     try {
-      await syncPendingClear(userId);
+      await overConnection(() => syncPendingClear(userId));
     } catch (e) {
+      if (isConnectionError(e)) return;
       console.error(`Failed to sync the reset of ${collectionName}:`, e);
       return;
     }
@@ -269,12 +276,12 @@ export function createReviewSubcollectionStorage<TCard extends ReviewCardData>(
     };
     await userDb.reviewCards.put(record);
 
-    if (!navigator.onLine) return;
-
     try {
-      const ref = doc(db, 'users', userId, collectionName, cardId);
-      await setDoc(ref, serialized as object);
-      await markSyncedIfUnchanged(userDb.reviewCards, record.compoundKey, record);
+      await sendOrLeaveQueued(async () => {
+        const ref = doc(db, 'users', userId, collectionName, cardId);
+        await setDoc(ref, serialized as object);
+        await markSyncedIfUnchanged(userDb.reviewCards, record.compoundKey, record);
+      });
     } catch (e) {
       console.error(`Failed to sync ${collectionName}/${cardId}:`, e);
       throw e;
@@ -298,12 +305,11 @@ export function createReviewSubcollectionStorage<TCard extends ReviewCardData>(
       return record;
     });
 
-    if (!navigator.onLine) return;
-
     try {
-      const ref = doc(db, 'users', userId, collectionName, cardId);
-      await deleteDoc(ref);
-      if (queued) await removeIfUnchanged(userDb.reviewCards, key, queued);
+      await sendOrLeaveQueued(async () => {
+        await deleteDoc(doc(db, 'users', userId, collectionName, cardId));
+        if (queued) await removeIfUnchanged(userDb.reviewCards, key, queued);
+      });
     } catch (e) {
       console.error(`Failed to delete ${collectionName}/${cardId}:`, e);
       throw e;
@@ -342,8 +348,11 @@ export function createReviewSubcollectionStorage<TCard extends ReviewCardData>(
     await userDb.reviewCards.bulkDelete(cachedRows.map((r) => r.compoundKey));
   }
 
-  /** Deletes every card on the server, in batches under Firestore's 500-write limit. */
-  async function deleteServerCards(userId: string, ratedUpTo = Infinity): Promise<void> {
+  /**
+   * Deletes the cards on the server that were last rated by `ratedUpTo`, in batches under
+   * Firestore's 500-write limit.
+   */
+  async function deleteServerCards(userId: string, ratedUpTo: number): Promise<void> {
     const snapshot = await getDocs(collection(db, 'users', userId, collectionName));
     const docs = snapshot.docs.filter((d) => lastRatedAt(d.data()) <= ratedUpTo);
     for (let i = 0; i < docs.length; i += 400) {
@@ -354,7 +363,7 @@ export function createReviewSubcollectionStorage<TCard extends ReviewCardData>(
   }
 
   /**
-   * Finish a reset done offline: delete the cards on the server that were rated
+   * Finish a reset done without a connection: delete the cards on the server that were rated
    * before the reset. Cards rated since (on any device) are kept.
    */
   async function syncPendingClear(userId: string): Promise<void> {
@@ -367,9 +376,9 @@ export function createReviewSubcollectionStorage<TCard extends ReviewCardData>(
 
   /**
    * Firestore is emptied before the local cache so a background refresh landing
-   * mid-clear cannot resurrect the cards it is still able to read. Offline, the
-   * reset is queued and finished by syncPendingCards; until then refreshes leave
-   * the (now empty) cache alone.
+   * mid-clear cannot resurrect the cards it is still able to read. Without a
+   * connection, the reset is queued and finished by syncPendingCards; until then
+   * refreshes leave the (now empty) cache alone.
    */
   async function clearAllCards(): Promise<void> {
     const userId = getCurrentUserId();
@@ -379,24 +388,22 @@ export function createReviewSubcollectionStorage<TCard extends ReviewCardData>(
       return;
     }
 
-    if (!navigator.onLine) {
+    const clearedAt = Date.now();
+    try {
+      await overConnection(() => deleteServerCards(userId, clearedAt));
+      await userDb.userData.delete(pendingClearKey);
+    } catch (e) {
+      if (!isConnectionError(e)) {
+        console.error(`Failed to clear ${collectionName} from Firestore:`, e);
+        throw e;
+      }
       await userDb.userData.put({
         key: pendingClearKey,
-        data: { clearedAt: Date.now() },
-        lastModified: Date.now(),
+        data: { clearedAt },
+        lastModified: clearedAt,
         pendingSync: 0,
       });
-      await clearLocalCards();
-      return;
     }
-
-    try {
-      await deleteServerCards(userId);
-    } catch (e) {
-      console.error(`Failed to clear ${collectionName} from Firestore:`, e);
-      throw e;
-    }
-    await userDb.userData.delete(pendingClearKey);
     await clearLocalCards();
   }
 

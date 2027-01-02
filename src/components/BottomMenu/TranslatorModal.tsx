@@ -25,6 +25,7 @@ import {
   RateLimitDailyError,
   TranslationNoticeError,
 } from '../../lib/translate';
+import { OfflineError } from '../../lib/connection';
 import { TRANSLATION_DEBOUNCE_MS } from '../../constants/translation';
 import { useTranslationContext } from '../../contexts/TranslationContext';
 import { useBackClose } from '../../hooks/useBackClose';
@@ -71,7 +72,7 @@ const ResultActions = styled(Box)(({ theme }) => ({
 
 const getTranslationErrorMessage = (err: unknown): string => {
   if (err instanceof RateLimitMinuteError) return 'Too many requests. Please wait a moment.';
-  if (err instanceof TranslationNoticeError) return err.message;
+  if (err instanceof TranslationNoticeError || err instanceof OfflineError) return err.message;
   console.error('Translation error:', err);
   return 'Translation failed. Please try again.';
 };

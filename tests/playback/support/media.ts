@@ -21,7 +21,8 @@
  *
  * By default a loaded source arrives on the next microtask with a duration of
  * DEFAULT_DURATION seconds. Set `media.autoLoad = false` to deliver it by hand
- * with `media.arrive(el)`, and `media.durations` to give a source another length.
+ * with `media.arrive(el)`, and `media.durations` to give a source another length. A source in
+ * `media.failing` can't be loaded, and one in `media.unanswered` never arrives.
  *
  * Playback only moves when a test says so: `media.play(ms)` advances fake time
  * frame by frame while every playing element's position advances with it.
@@ -96,9 +97,12 @@ function runLoadAlgorithm(el: HTMLMediaElement) {
   s.readyState = 0;
   s.playbackRate = s.defaultPlaybackRate;
   const generation = s.generation;
-  if (el.getAttribute('src') && media.autoLoad) {
+  const src = el.getAttribute('src');
+  if (src && media.autoLoad && !media.unanswered.has(src)) {
     queueMicrotask(() => {
-      if (s.generation === generation) media.arrive(el);
+      if (s.generation !== generation) return;
+      if (media.failing.has(src)) fire(el, 'error');
+      else media.arrive(el);
     });
   }
 }
@@ -142,6 +146,11 @@ function install() {
         if (s.paused) {
           s.paused = false;
           fire(this, 'play');
+        }
+        const src = this.getAttribute('src') ?? '';
+        if (media.unanswered.has(src)) return new Promise(() => {});
+        if (media.failing.has(src)) {
+          return Promise.reject(new DOMException('No supported source', 'NotSupportedError'));
         }
         return Promise.resolve();
       },
@@ -256,6 +265,8 @@ export const media = {
   blockPlay: false,
   /** Duration in seconds by source URL; others last DEFAULT_DURATION. */
   durations: new Map<string, number>(),
+  failing: new Set<string>(),
+  unanswered: new Set<string>(),
   /** Every element play() was called on, in order. */
   playCalls: [] as HTMLMediaElement[],
 
@@ -265,6 +276,8 @@ export const media = {
       media.autoLoad = true;
       media.blockPlay = false;
       media.durations.clear();
+      media.failing.clear();
+      media.unanswered.clear();
       media.playCalls.length = 0;
       known.clear();
       install();

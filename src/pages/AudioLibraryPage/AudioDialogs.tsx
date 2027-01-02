@@ -17,6 +17,8 @@ import {
   updateUserAudio,
 } from '../../lib/audio';
 import { useSnackbar } from '../../contexts/SnackbarContext';
+import { describeFailure } from '../../lib/connection';
+import { NeedsConnection } from '../../components/NeedsConnection';
 import type { MergedItem } from './types';
 
 const MAX_USER_TEXT_CHARS = 2000;
@@ -29,6 +31,7 @@ export function RenameAudioDialog({
   item: MergedItem | null;
   onClose: () => void;
 }) {
+  const { showSnackbar } = useSnackbar();
   const [title, setTitle] = useState(item?.title ?? '');
   const [saving, setSaving] = useState(false);
 
@@ -38,11 +41,12 @@ export function RenameAudioDialog({
     try {
       const update = item.source === 'system' ? updateSystemAudio : updateUserAudio;
       await update(item.id, { title: title.trim() });
+      onClose();
     } catch (error) {
       console.error('Update failed:', error);
+      showSnackbar(describeFailure(error, 'Failed to rename. Please try again.'), 'error');
     } finally {
       setSaving(false);
-      onClose();
     }
   };
 
@@ -63,9 +67,11 @@ export function RenameAudioDialog({
         <Button onClick={onClose} disabled={saving}>
           Cancel
         </Button>
-        <Button onClick={handleSave} disabled={saving || !title.trim()}>
-          {saving ? 'Saving...' : 'Save'}
-        </Button>
+        <NeedsConnection>
+          <Button onClick={handleSave} disabled={saving || !title.trim()}>
+            {saving ? 'Saving...' : 'Save'}
+          </Button>
+        </NeedsConnection>
       </DialogActions>
     </Dialog>
   );
@@ -78,6 +84,7 @@ export function DeleteAudioDialog({
   item: MergedItem | null;
   onClose: () => void;
 }) {
+  const { showSnackbar } = useSnackbar();
   const [deleting, setDeleting] = useState(false);
 
   const handleDelete = async () => {
@@ -85,11 +92,12 @@ export function DeleteAudioDialog({
     setDeleting(true);
     try {
       await (item.source === 'system' ? deleteSystemAudio(item.id) : deleteUserAudio(item.id));
+      onClose();
     } catch (error) {
       console.error('Delete failed:', error);
+      showSnackbar(describeFailure(error, 'Failed to delete. Please try again.'), 'error');
     } finally {
       setDeleting(false);
-      onClose();
     }
   };
 
@@ -108,9 +116,11 @@ export function DeleteAudioDialog({
         <Button onClick={onClose} disabled={deleting}>
           Cancel
         </Button>
-        <Button onClick={handleDelete} color="error" disabled={deleting}>
-          {deleting ? 'Deleting...' : 'Delete'}
-        </Button>
+        <NeedsConnection>
+          <Button onClick={handleDelete} color="error" disabled={deleting}>
+            {deleting ? 'Deleting...' : 'Delete'}
+          </Button>
+        </NeedsConnection>
       </DialogActions>
     </Dialog>
   );
@@ -199,9 +209,11 @@ export function CreateAudioDialog({
         <Button onClick={handleClose} disabled={creating}>
           Cancel
         </Button>
-        <Button onClick={handleCreate} disabled={creating || !title.trim() || !text.trim()}>
-          {creating ? 'Creating...' : 'Create'}
-        </Button>
+        <NeedsConnection>
+          <Button onClick={handleCreate} disabled={creating || !title.trim() || !text.trim()}>
+            {creating ? 'Creating...' : 'Create'}
+          </Button>
+        </NeedsConnection>
       </DialogActions>
     </Dialog>
   );

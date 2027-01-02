@@ -28,6 +28,7 @@ import { useAuthContext } from '../../contexts/AuthContext';
 import { useCustomItemWrites } from '../../hooks/useCustomItemWrites';
 import { useExampleWrites } from '../../hooks/useExampleWrites';
 import { useSaveError } from '../../hooks/useSaveError';
+import { isConnectionError } from '../../lib/connection';
 import { useSnackbar } from '../../contexts/SnackbarContext';
 import { useConfirm } from '../../hooks/useConfirm';
 import { useReviewDataLoading, useVocabulary } from '../../hooks/useReviewData';
@@ -170,14 +171,16 @@ export function VocabularyPage({ mode }: VocabularyPageProps) {
   const handleSaveGeneratedSentences = async (newExamples: ExampleSentence[]) => {
     const word = generateSentencesForWord;
     if (!word || newExamples.length === 0 || !canModify(word)) return;
-    // Offline, only a custom word can be saved: on this device, to be uploaded later.
-    if (word.isCustom === true && !navigator.onLine) {
+    try {
+      updateWordEverywhere(word, { examples: await exampleWrites.add(word, newExamples) });
+    } catch (e) {
+      // Offline, only a custom word can be saved: on this device, to be uploaded later.
+      if (word.isCustom !== true || !isConnectionError(e)) throw e;
       const current = customWords.find((w) => w.id === word.id) ?? word;
       const examples = [...(current.examples ?? []), ...newExamples];
       updateWordEverywhere(word, { examples });
-      return customWrites.update(word.id as string, { examples });
+      await customWrites.update(word.id as string, { examples });
     }
-    updateWordEverywhere(word, { examples: await exampleWrites.add(word, newExamples) });
   };
 
   const isLoading = loading || !session.isBuilt;

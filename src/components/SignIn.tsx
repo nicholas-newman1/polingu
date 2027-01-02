@@ -12,6 +12,7 @@ import {
 } from '@mui/material';
 import { useAuthContext } from '../contexts/AuthContext';
 import { useSnackbar } from '../contexts/SnackbarContext';
+import { useIsOnline } from '../hooks/useIsOnline';
 import { alpha } from '../lib/theme';
 import { SITE_NAME, SITE_TAGLINE } from '../constants';
 import { SiteLogo } from './SiteLogo';
@@ -115,6 +116,7 @@ export function SignIn() {
   const { signInWithGoogle, user } = useAuthContext();
   const { showSnackbar } = useSnackbar();
   const navigate = useNavigate();
+  const isOnline = useIsOnline();
 
   const handleSignIn = async () => {
     try {
@@ -161,8 +163,9 @@ export function SignIn() {
               variant="outlined"
               onClick={handleSignIn}
               startIcon={<GoogleIcon />}
+              disabled={!isOnline}
             >
-              Sign in with Google
+              {isOnline ? 'Sign in with Google' : 'Signing in needs a connection'}
             </GoogleButton>
 
             <Divider sx={{ my: { xs: 2, sm: 3 } }}>
